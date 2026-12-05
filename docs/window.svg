@@ -1,46 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-labelledby="title desc">
   <title id="title">The rumbo-gui window</title>
-  <desc id="desc">The window has a toolbar along the top with arrows to go back and forward, the project and session shown, the commands, and the settings. The sidebar has a search on top, then New Session and a button to open a project, and below them every project, the pinned first, each with its sessions and a working one marked. The conversation of the session shown has the task, the model's answer as Markdown, and tool calls that open to show their arguments and result. Below it, the composer takes a task, or tells a run in progress something, and shows the model, how full the context is, and the tokens spent and cached, in thousands and millions.</desc>
+  <desc id="desc">The window is laid out as a window of macOS. The sidebar is as tall as the window: at its top are the window's three buttons, the button that puts the sidebar away, and those that open a project and start a session; below them a search, and every project, the pinned first, each with its sessions, a working one marked. Beside it, the toolbar has arrows to go back and forward, the session shown over its project, the panels, the commands, and the settings. Under the toolbar, the conversation of the session shown has the task, the model's answer as Markdown, and tool calls that open to show their arguments and result. Below it, the composer takes a task, or tells a run in progress something, with the files given with it, and shows the model, how full the context is, and the tokens spent and cached, in thousands and millions.</desc>
   <style>
-    text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1d1d1f; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .ui { font-size: 13px; }
-    .small { font-size: 12px; fill: #59636e; }
-    .caps { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; fill: #59636e; }
-    .note-head { font-size: 14px; font-weight: 600; fill: #0969da; }
-    .note { font-size: 12px; fill: #59636e; }
-    .card { fill: #ffffff; stroke: #d0d7de; }
-    .frame { fill: #ffffff; stroke: #8c959f; }
-    .bar { fill: #f6f8fa; }
-    .side { fill: #f6f8fa; }
-    .rule { stroke: #d0d7de; }
-    .chip { fill: #eaeef2; }
-    .active { fill: #ddf4ff; }
-    .bubble { fill: #eaeef2; }
-    .field { fill: #ffffff; stroke: #d0d7de; }
-    .send { fill: #1f2328; }
+    .title { font-size: 13px; font-weight: 600; }
+    .small { font-size: 11px; fill: #6e6e73; }
+    .caps { font-size: 11px; font-weight: 600; fill: #6e6e73; }
+    .note-head { font-size: 14px; font-weight: 600; fill: #007aff; }
+    .note { font-size: 12px; fill: #6e6e73; }
+    .card { fill: #ffffff; stroke: #e5e5ea; }
+    .frame { fill: #ffffff; stroke: #c7c7cc; }
+    .side { fill: #f2f2f5; }
+    .rule { stroke: #e5e5ea; }
+    .chip { fill: #ededf0; }
+    .active { fill: #e0e0e5; }
+    .bubble { fill: #007aff; }
+    .bubble-ink { fill: #ffffff; }
+    .field { fill: #fcfcfd; stroke: #e5e5ea; }
+    .search { fill: #e4e4e9; }
+    .glyph { fill: none; stroke: #6e6e73; stroke-width: 1.2; }
+    .accent { fill: none; stroke: #007aff; stroke-width: 1.2; }
+    .send { fill: #007aff; }
     .send-ink { fill: #ffffff; }
-    .ok { fill: #1a7f37; }
-    .busy { fill: #0969da; }
-    .wire { stroke: #0969da; stroke-width: 1.2; fill: none; stroke-dasharray: 3 3; }
-    .dot { fill: #0969da; }
+    .ok { fill: #248a3d; }
+    .busy { fill: #007aff; }
+    .wire { stroke: #007aff; stroke-width: 1.2; fill: none; stroke-dasharray: 3 3; }
+    .dot { fill: #007aff; }
     @media (prefers-color-scheme: dark) {
-      text { fill: #e6edf3; }
-      .small, .caps, .note { fill: #9198a1; }
-      .note-head { fill: #4493f8; }
-      .card { fill: #0d1117; stroke: #30363d; }
-      .frame { fill: #0d1117; stroke: #6e7681; }
-      .bar, .side { fill: #161b22; }
-      .rule { stroke: #30363d; }
-      .chip, .bubble { fill: #262c36; }
-      .active { fill: #0c2d6b; }
-      .field { fill: #0d1117; stroke: #30363d; }
-      .send { fill: #e6edf3; }
-      .send-ink { fill: #0d1117; }
-      .ok { fill: #3fb950; }
-      .busy { fill: #4493f8; }
-      .wire { stroke: #4493f8; }
-      .dot { fill: #4493f8; }
+      text { fill: #e8e8ed; }
+      .small, .caps, .note { fill: #98989d; }
+      .note-head { fill: #0a84ff; }
+      .card { fill: #1e1e1e; stroke: #38383a; }
+      .frame { fill: #1e1e1e; stroke: #48484a; }
+      .side { fill: #262628; }
+      .rule { stroke: #38383a; }
+      .chip { fill: #3a3a3c; }
+      .active { fill: #3a3a3d; }
+      .bubble, .send { fill: #0a84ff; }
+      .field { fill: #2a2a2c; stroke: #38383a; }
+      .search { fill: #343436; }
+      .glyph { stroke: #98989d; }
+      .accent { stroke: #0a84ff; }
+      .ok { fill: #30d158; }
+      .busy { fill: #0a84ff; }
+      .wire { stroke: #0a84ff; }
+      .dot { fill: #0a84ff; }
     }
   </style>
 
@@ -49,79 +55,89 @@
   <!-- The window -->
   <rect class="frame" x="24" y="24" width="640" height="512" rx="10"/>
 
-  <!-- Toolbar -->
-  <path class="bar" d="M34 25 H654 A9 9 0 0 1 663 34 V60 H25 V34 A9 9 0 0 1 34 25 Z"/>
-  <line class="rule" x1="25" y1="60" x2="663" y2="60"/>
-  <text class="ui" x="40" y="47">‹</text>
-  <text class="ui" x="58" y="47">›</text>
-  <text class="small" x="82" y="47">alpha ›</text>
-  <text class="ui" x="130" y="47">fix the failing test</text>
-  <rect class="chip" x="500" y="33" width="80" height="20" rx="6"/>
-  <text class="small" x="512" y="47">Commands</text>
-  <rect class="chip" x="588" y="33" width="64" height="20" rx="6"/>
-  <text class="small" x="600" y="47">Settings</text>
+  <!-- Sidebar, as tall as the window -->
+  <path class="side" d="M34 25 H205 V535 H34 A9 9 0 0 1 25 526 V34 A9 9 0 0 1 34 25 Z"/>
+  <line class="rule" x1="205" y1="25" x2="205" y2="535"/>
+  <circle cx="43" cy="43" r="5" fill="#ff5f57"/>
+  <circle cx="59" cy="43" r="5" fill="#febc2e"/>
+  <circle cx="75" cy="43" r="5" fill="#28c840"/>
+  <rect class="glyph" x="94" y="37" width="13" height="11" rx="2"/>
+  <line class="glyph" x1="98.5" y1="37" x2="98.5" y2="48"/>
+  <path class="glyph" d="M153 39 h4 l2 2 h6 v8 h-12 z"/>
+  <path class="glyph" d="M184 38 h-6 v11 h11 v-6 M183 44 l7 -7"/>
 
-  <!-- Sidebar -->
-  <rect class="side" x="25" y="61" width="180" height="474"/>
-  <line class="rule" x1="205" y1="61" x2="205" y2="535"/>
-  <rect class="field" x="37" y="72" width="156" height="24" rx="6"/>
-  <circle cx="50" cy="83" r="3.5" fill="none" stroke="#59636e" stroke-width="1.2"/>
-  <line x1="52.5" y1="85.5" x2="55.5" y2="88.5" stroke="#59636e" stroke-width="1.2"/>
-  <text class="small" x="62" y="88">Search sessions</text>
-  <rect class="chip" x="37" y="104" width="128" height="24" rx="6"/>
-  <text class="small" x="66" y="120">New Session</text>
-  <rect class="chip" x="169" y="104" width="24" height="24" rx="6"/>
-  <path d="M175 112 h4 l2 2 h6 v8 h-12 z" fill="none" stroke="#59636e" stroke-width="1.2"/>
+  <rect class="search" x="37" y="62" width="156" height="22" rx="6"/>
+  <circle class="glyph" cx="49" cy="72" r="3.5"/>
+  <line class="glyph" x1="51.5" y1="74.5" x2="54.5" y2="77.5"/>
+  <text class="small" x="61" y="77">Search sessions</text>
 
-  <text class="caps" x="41" y="154">PROJECTS</text>
-  <text class="ui" x="41" y="176">▾ alpha</text>
-  <rect class="active" x="37" y="185" width="160" height="22" rx="5"/>
-  <text class="ui" x="61" y="200">fix the failing test</text>
-  <text class="ui" x="61" y="224">add a --json flag</text>
-  <circle class="busy" cx="184" cy="220" r="3.5"/>
-  <text class="ui" x="61" y="248">rename the module</text>
-  <text class="ui" x="41" y="272">▸ beta</text>
-  <text class="ui" x="41" y="296">▸ notes</text>
+  <text class="caps" x="41" y="108">Projects</text>
+  <path class="accent" d="M41 122 h4 l2 2 h6 v7 h-12 z"/>
+  <text class="ui" x="61" y="132">alpha</text>
+  <rect class="active" x="55" y="141" width="142" height="22" rx="6"/>
+  <text class="ui" x="63" y="156">fix the failing test</text>
+  <text class="ui" x="63" y="180">add a --json flag</text>
+  <circle class="busy" cx="186" cy="176" r="3.5"/>
+  <text class="ui" x="63" y="204">rename the module</text>
+  <path class="accent" d="M41 218 h4 l2 2 h6 v7 h-12 z"/>
+  <text class="ui" x="61" y="228">beta</text>
+  <path class="accent" d="M41 242 h4 l2 2 h6 v7 h-12 z"/>
+  <text class="ui" x="61" y="252">notes</text>
+
+  <!-- Toolbar, over the work -->
+  <line class="rule" x1="206" y1="62" x2="663" y2="62"/>
+  <text class="ui" x="220" y="48">‹</text>
+  <text class="ui" x="238" y="48">›</text>
+  <text class="title" x="260" y="42">fix the failing test</text>
+  <text class="small" x="260" y="56">alpha</text>
+  <path class="glyph" d="M556 38 v10 M556 43 h5 a3 3 0 0 0 3 -3"/>
+  <path class="glyph" d="M576 39 h4 l2 2 h6 v8 h-12 z"/>
+  <rect class="glyph" x="600" y="38" width="13" height="11" rx="2"/>
+  <line class="glyph" x1="608.5" y1="38" x2="608.5" y2="49"/>
+  <circle class="glyph" cx="631" cy="42" r="3.5"/>
+  <line class="glyph" x1="633.5" y1="44.5" x2="636.5" y2="47.5"/>
+  <circle class="glyph" cx="650" cy="43" r="4"/>
 
   <!-- Conversation -->
-  <rect class="bubble" x="474" y="76" width="172" height="30" rx="10"/>
-  <text class="ui" x="490" y="96">fix the failing test</text>
+  <rect class="bubble" x="492" y="78" width="154" height="30" rx="15"/>
+  <text class="ui bubble-ink" x="508" y="98">fix the failing test</text>
 
-  <text class="ui" x="224" y="136">Let me run the tests first.</text>
-  <text class="ui mono" x="224" y="166">▸ bash go test ./...</text>
-  <circle class="ok" cx="392" cy="162" r="4"/>
-  <text class="ui mono" x="224" y="192">▸ read export_test.go</text>
-  <circle class="ok" cx="400" cy="188" r="4"/>
-  <text class="ui mono" x="224" y="218">▸ edit export.go</text>
-  <circle class="ok" cx="360" cy="214" r="4"/>
-  <text class="ui" x="224" y="250">The test expected UTC; the export used local</text>
-  <text class="ui" x="224" y="270">time. It passes now.</text>
+  <text class="ui" x="224" y="138">Let me run the tests first.</text>
+  <text class="ui mono" x="224" y="168">▸ bash go test ./...</text>
+  <circle class="ok" cx="392" cy="164" r="4"/>
+  <text class="ui mono" x="224" y="194">▸ read export_test.go</text>
+  <circle class="ok" cx="400" cy="190" r="4"/>
+  <text class="ui mono" x="224" y="220">▸ edit export.go</text>
+  <circle class="ok" cx="360" cy="216" r="4"/>
+  <text class="ui" x="224" y="252">The test expected UTC; the export used local</text>
+  <text class="ui" x="224" y="272">time. It passes now.</text>
 
   <!-- Composer -->
-  <rect class="field" x="220" y="436" width="430" height="86" rx="12"/>
-  <text class="small" x="236" y="462">Give rumbo a task</text>
-  <rect class="chip" x="230" y="490" width="152" height="22" rx="6"/>
-  <text class="small" x="240" y="505">anthropic · claude-opus</text>
-  <text class="small" x="392" y="505">context 23% of 200K · 12.3K in</text>
-  <rect class="send" x="612" y="486" width="30" height="30" rx="15"/>
+  <rect class="field" x="220" y="436" width="430" height="86" rx="14"/>
+  <text class="ui" x="236" y="462" style="fill: #98989d">Give rumbo a task</text>
+  <path class="glyph" d="M238 496 v10 M233 501 h10"/>
+  <rect class="chip" x="252" y="490" width="140" height="22" rx="6"/>
+  <text class="small" x="262" y="505">anthropic · claude-opus</text>
+  <text class="small" x="402" y="505">context 23% of 200K · 12.3K in</text>
+  <circle class="send" cx="627" cy="501" r="13"/>
   <text class="send-ink" x="622" y="506" font-size="14">↑</text>
 
   <!-- Notes -->
   <path class="wire" d="M620 33 C640 12 676 14 690 30"/>
   <circle class="dot" cx="690" cy="30" r="3"/>
   <text class="note-head" x="700" y="36">Toolbar</text>
-  <text class="note" x="700" y="54">Back and forward, where you are,</text>
-  <text class="note" x="700" y="70">the commands (Ctrl-P), and the settings.</text>
+  <text class="note" x="700" y="54">Back and forward, where you are, the</text>
+  <text class="note" x="700" y="70">panels, the commands, and the settings.</text>
 
-  <path class="wire" d="M197 196 C214 150 214 116 240 116 L690 116"/>
+  <path class="wire" d="M197 152 C214 132 214 116 240 116 L690 116"/>
   <circle class="dot" cx="690" cy="116" r="3"/>
   <text class="note-head" x="700" y="124">Sidebar</text>
-  <text class="note" x="700" y="142">Search, a new session in your home,</text>
-  <text class="note" x="700" y="158">and every project, the pinned first.</text>
-  <text class="note" x="700" y="174">Each open one has its own rumbo;</text>
-  <text class="note" x="700" y="190">the others open when chosen.</text>
+  <text class="note" x="700" y="142">As tall as the window: its buttons, a</text>
+  <text class="note" x="700" y="158">new session, a search, and every</text>
+  <text class="note" x="700" y="174">project, the pinned first. Each session</text>
+  <text class="note" x="700" y="190">open has its own rumbo.</text>
 
-  <path class="wire" d="M470 200 C560 200 640 214 690 214"/>
+  <path class="wire" d="M470 202 C560 202 640 214 690 214"/>
   <circle class="dot" cx="690" cy="214" r="3"/>
   <text class="note-head" x="700" y="220">Conversation</text>
   <text class="note" x="700" y="238">The answer as Markdown; a tool</text>
@@ -130,8 +146,8 @@
   <path class="wire" d="M650 458 C670 458 668 330 690 330"/>
   <circle class="dot" cx="690" cy="330" r="3"/>
   <text class="note-head" x="700" y="336">Composer</text>
-  <text class="note" x="700" y="354">Enter sends a task; during a run,</text>
-  <text class="note" x="700" y="370">it tells the run something.</text>
+  <text class="note" x="700" y="354">Enter sends a task; during a run, it</text>
+  <text class="note" x="700" y="370">tells the run something. + gives files.</text>
 
   <path class="wire" d="M560 512 C600 528 672 440 690 440"/>
   <circle class="dot" cx="690" cy="440" r="3"/>

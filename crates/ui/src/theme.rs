@@ -1,6 +1,7 @@
 //! The colors, corners, and type every component draws with, light or dark.
-//! The palette is shadcn's neutral one, which the window had before it drew
-//! with these components, so its look stayed when it moved to them.
+//! The palette follows macOS: its window and control grays, its blue accent
+//! for what is chosen and what the keyboard is on, and its system colors
+//! for what went well, what to be careful of, and what cannot be undone.
 
 use gpui::{
     App, BoxShadow, Global, Hsla, Rems, SharedString, WindowAppearance, point, px, rgb, rgba,
@@ -74,6 +75,10 @@ pub struct ThemeColors {
     pub caret: Hsla,
     /// The track of a switch that is off.
     pub switch: Hsla,
+    /// The knob of a switch and of a slider, light on any ground.
+    pub knob: Hsla,
+    /// What is chosen in a segmented control, standing off its track.
+    pub segment: Hsla,
     /// A scrollbar's thumb at rest, under the pointer, and dragged, and
     /// its track while the pointer is on it.
     pub scrollbar_thumb: Hsla,
@@ -116,45 +121,47 @@ impl Theme {
             mode: ThemeMode::Light,
             colors: ThemeColors {
                 background: hex(0xffffff),
-                foreground: hex(NEUTRAL_950),
-                muted: hex(NEUTRAL_100),
-                muted_foreground: hex(NEUTRAL_500),
-                border: hex(NEUTRAL_200),
-                input: hex(NEUTRAL_200),
-                ring: hex(NEUTRAL_400),
-                primary: hex(NEUTRAL_900),
-                primary_hover: hex(NEUTRAL_800),
-                primary_active: hex(NEUTRAL_950),
-                primary_foreground: hex(NEUTRAL_50),
-                secondary: hex(NEUTRAL_100),
-                secondary_hover: hex(NEUTRAL_200),
-                secondary_active: hex(NEUTRAL_300),
-                secondary_foreground: hex(NEUTRAL_900),
-                accent: hex(NEUTRAL_100),
-                accent_foreground: hex(NEUTRAL_900),
-                danger: hex(RED_500),
-                danger_hover: hex(RED_600),
-                danger_active: hex(RED_700),
-                danger_foreground: hex(NEUTRAL_50),
-                success: hex(GREEN_600),
-                warning: hex(AMBER_600),
-                sidebar: hex(NEUTRAL_50),
-                sidebar_accent: hex(NEUTRAL_200),
-                popover: hex(0xffffff),
-                popover_foreground: hex(NEUTRAL_950),
+                foreground: hex(0x1d1d1f),
+                muted: hex(0xf5f5f7),
+                muted_foreground: hex(0x6e6e73),
+                border: hex(0xe5e5ea),
+                input: hex(0xd1d1d6),
+                ring: hex(BLUE_LIGHT),
+                primary: hex(BLUE_LIGHT),
+                primary_hover: hex(0x0071eb),
+                primary_active: hex(0x0064d2),
+                primary_foreground: hex(0xffffff),
+                secondary: hex(0xededf0),
+                secondary_hover: hex(0xe3e3e8),
+                secondary_active: hex(0xd6d6db),
+                secondary_foreground: hex(0x1d1d1f),
+                accent: hex(0xf0f0f3),
+                accent_foreground: hex(0x1d1d1f),
+                danger: hex(0xff3b30),
+                danger_hover: hex(0xeb362c),
+                danger_active: hex(0xd43027),
+                danger_foreground: hex(0xffffff),
+                success: hex(0x248a3d),
+                warning: hex(0xb25000),
+                sidebar: hex(0xf2f2f5),
+                sidebar_accent: hex(0xe0e0e5),
+                popover: hex(0xfcfcfd),
+                popover_foreground: hex(0x1d1d1f),
                 overlay: rgba(0x00000033).into(),
-                selection: rgba(0x55a0fc66).into(),
-                caret: hex(NEUTRAL_950),
-                switch: hex(NEUTRAL_300),
-                scrollbar_thumb: rgba(0xa3a3a399).into(),
-                scrollbar_thumb_hover: hex(NEUTRAL_400),
-                scrollbar_thumb_active: hex(NEUTRAL_500),
-                scrollbar_track: rgba(0xf5f5f5cc).into(),
-                link: hex(NEUTRAL_950),
-                link_hover: hex(NEUTRAL_700),
+                selection: rgba(0x007aff40).into(),
+                caret: hex(BLUE_LIGHT),
+                switch: hex(0xe9e9eb),
+                knob: hex(0xffffff),
+                segment: hex(0xffffff),
+                scrollbar_thumb: rgba(0x00000040).into(),
+                scrollbar_thumb_hover: rgba(0x00000073).into(),
+                scrollbar_thumb_active: rgba(0x00000099).into(),
+                scrollbar_track: rgba(0x0000000a).into(),
+                link: hex(0x0066cc),
+                link_hover: hex(0x0077ed),
             },
             radius: rems_from_px(6.),
-            radius_lg: rems_from_px(8.),
+            radius_lg: rems_from_px(10.),
             typeface: Typeface::default(),
             mono_family: crate::fonts::FALLBACK.into(),
         }
@@ -164,46 +171,48 @@ impl Theme {
         Theme {
             mode: ThemeMode::Dark,
             colors: ThemeColors {
-                background: hex(NEUTRAL_950),
-                foreground: hex(NEUTRAL_50),
-                muted: hex(NEUTRAL_800),
-                muted_foreground: hex(NEUTRAL_400),
-                border: hex(NEUTRAL_800),
-                input: hex(0x2f2f2f),
-                ring: hex(NEUTRAL_500),
-                primary: hex(NEUTRAL_50),
-                primary_hover: hex(NEUTRAL_200),
-                primary_active: hex(NEUTRAL_300),
-                primary_foreground: hex(NEUTRAL_900),
-                secondary: hex(NEUTRAL_800),
-                secondary_hover: hex(0x2e2e2e),
-                secondary_active: hex(0x363636),
-                secondary_foreground: hex(NEUTRAL_50),
-                accent: hex(NEUTRAL_800),
-                accent_foreground: hex(NEUTRAL_50),
-                danger: hex(RED_600),
-                danger_hover: hex(RED_500),
-                danger_active: hex(RED_700),
-                danger_foreground: hex(NEUTRAL_50),
-                success: hex(GREEN_500),
-                warning: hex(AMBER_500),
-                sidebar: hex(NEUTRAL_950),
-                sidebar_accent: hex(NEUTRAL_800),
-                popover: hex(NEUTRAL_900),
-                popover_foreground: hex(NEUTRAL_50),
-                overlay: rgba(0x00000066).into(),
-                selection: rgba(0x1d4ed899).into(),
-                caret: hex(NEUTRAL_50),
-                switch: hex(NEUTRAL_700),
-                scrollbar_thumb: rgba(0x525252b3).into(),
-                scrollbar_thumb_hover: hex(NEUTRAL_600),
-                scrollbar_thumb_active: hex(NEUTRAL_500),
-                scrollbar_track: rgba(0x171717cc).into(),
-                link: hex(NEUTRAL_50),
-                link_hover: hex(NEUTRAL_300),
+                background: hex(0x1e1e1e),
+                foreground: hex(0xe8e8ed),
+                muted: hex(0x2c2c2e),
+                muted_foreground: hex(0x98989d),
+                border: hex(0x38383a),
+                input: hex(0x48484a),
+                ring: hex(BLUE_DARK),
+                primary: hex(BLUE_DARK),
+                primary_hover: hex(0x2a94ff),
+                primary_active: hex(0x0070e0),
+                primary_foreground: hex(0xffffff),
+                secondary: hex(0x3a3a3c),
+                secondary_hover: hex(0x444446),
+                secondary_active: hex(0x505052),
+                secondary_foreground: hex(0xe8e8ed),
+                accent: hex(0x2e2e30),
+                accent_foreground: hex(0xe8e8ed),
+                danger: hex(0xff453a),
+                danger_hover: hex(0xff5e54),
+                danger_active: hex(0xd93b31),
+                danger_foreground: hex(0xffffff),
+                success: hex(0x30d158),
+                warning: hex(0xff9f0a),
+                sidebar: hex(0x262628),
+                sidebar_accent: hex(0x3a3a3d),
+                popover: hex(0x2a2a2c),
+                popover_foreground: hex(0xe8e8ed),
+                overlay: rgba(0x00000073).into(),
+                selection: rgba(0x0a84ff66).into(),
+                caret: hex(BLUE_DARK),
+                switch: hex(0x39393d),
+                knob: hex(0xdcdce0),
+                segment: hex(0x636366),
+                scrollbar_thumb: rgba(0xffffff40).into(),
+                scrollbar_thumb_hover: rgba(0xffffff73).into(),
+                scrollbar_thumb_active: rgba(0xffffff99).into(),
+                scrollbar_track: rgba(0xffffff0a).into(),
+                link: hex(0x2997ff),
+                link_hover: hex(0x5eb0ff),
             },
             radius: rems_from_px(6.),
-            radius_lg: rems_from_px(8.),
+            radius_lg: rems_from_px(10.),
             typeface: Typeface::default(),
             mono_family: crate::fonts::FALLBACK.into(),
         }
@@ -248,11 +257,11 @@ impl Theme {
         cx.refresh_windows();
     }
 
-    /// The mark of the control the keyboard is on: a soft ring around it,
-    /// drawn as a shadow so it takes no room and moves nothing.
+    /// The mark of the control the keyboard is on: the accent's ring
+    /// around it, drawn as a shadow so it takes no room and moves nothing.
     pub fn focus_ring(&self) -> Vec<BoxShadow> {
         vec![BoxShadow {
-            color: self.colors.ring.opacity(0.5),
+            color: self.colors.ring.opacity(0.45),
             offset: point(px(0.), px(0.)),
             blur_radius: px(0.),
             spread_radius: px(3.),
@@ -260,26 +269,66 @@ impl Theme {
         }]
     }
 
-    /// The shadow of a surface that floats over the rest.
-    pub fn floating_shadow(&self) -> Vec<BoxShadow> {
+    /// The shadow of a control that stands a little off its ground, as a
+    /// push button or a segmented control's choice does.
+    pub fn control_shadow(&self) -> Vec<BoxShadow> {
         let strength = match self.mode {
             ThemeMode::Light => 0.12,
-            ThemeMode::Dark => 0.5,
+            ThemeMode::Dark => 0.4,
+        };
+
+        vec![BoxShadow {
+            color: Hsla::black().opacity(strength),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(2.),
+            spread_radius: px(0.),
+            inset: false,
+        }]
+    }
+
+    /// The shadow of a small thing that is held and moved, as a slider's
+    /// knob: close under it, with a hairline that keeps a light knob apart
+    /// from a light ground.
+    pub fn floating_shadow_small(&self) -> Vec<BoxShadow> {
+        vec![
+            BoxShadow {
+                color: Hsla::black().opacity(0.2),
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(3.),
+                spread_radius: px(0.),
+                inset: false,
+            },
+            BoxShadow {
+                color: Hsla::black().opacity(0.12),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(1.),
+                inset: false,
+            },
+        ]
+    }
+
+    /// The shadow of a surface that floats over the rest: wide and soft
+    /// under it, with a hairline around it that sets it off its ground.
+    pub fn floating_shadow(&self) -> Vec<BoxShadow> {
+        let (strength, hairline) = match self.mode {
+            ThemeMode::Light => (0.18, 0.08),
+            ThemeMode::Dark => (0.55, 0.5),
         };
 
         vec![
             BoxShadow {
                 color: Hsla::black().opacity(strength),
-                offset: point(px(0.), px(8.)),
-                blur_radius: px(24.),
+                offset: point(px(0.), px(10.)),
+                blur_radius: px(30.),
                 spread_radius: px(-4.),
                 inset: false,
             },
             BoxShadow {
-                color: Hsla::black().opacity(strength / 2.),
-                offset: point(px(0.), px(2.)),
-                blur_radius: px(6.),
-                spread_radius: px(-2.),
+                color: Hsla::black().opacity(hairline),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(1.),
                 inset: false,
             },
         ]
@@ -302,23 +351,6 @@ fn hex(color: u32) -> Hsla {
     rgb(color).into()
 }
 
-// Tailwind's neutral, red, green, and amber scales, which shadcn's palette
-// is made of.
-const NEUTRAL_50: u32 = 0xfafafa;
-const NEUTRAL_100: u32 = 0xf5f5f5;
-const NEUTRAL_200: u32 = 0xe5e5e5;
-const NEUTRAL_300: u32 = 0xd4d4d4;
-const NEUTRAL_400: u32 = 0xa3a3a3;
-const NEUTRAL_500: u32 = 0x737373;
-const NEUTRAL_600: u32 = 0x525252;
-const NEUTRAL_700: u32 = 0x404040;
-const NEUTRAL_800: u32 = 0x262626;
-const NEUTRAL_900: u32 = 0x171717;
-const NEUTRAL_950: u32 = 0x0a0a0a;
-const RED_500: u32 = 0xef4444;
-const RED_600: u32 = 0xdc2626;
-const RED_700: u32 = 0xb91c1c;
-const GREEN_500: u32 = 0x22c55e;
-const GREEN_600: u32 = 0x16a34a;
-const AMBER_500: u32 = 0xf59e0b;
-const AMBER_600: u32 = 0xd97706;
+// The accent of macOS, as it is on a light and on a dark ground.
+const BLUE_LIGHT: u32 = 0x007aff;
+const BLUE_DARK: u32 = 0x0a84ff;

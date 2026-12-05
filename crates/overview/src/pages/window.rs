@@ -1,5 +1,7 @@
-use gpui::{AnyElement, Context, ParentElement as _, Styled as _, Window, div, px};
-use ui::{ActiveTheme as _, Sizable as _, Spinner, StatusBar, h_flex, v_flex};
+use gpui::{
+    AnyElement, Context, InteractiveElement as _, ParentElement as _, Styled as _, Window, div, px,
+};
+use ui::{ActiveTheme as _, Sizable as _, Spinner, StatusBar, WindowLights, h_flex, v_flex};
 
 use super::section;
 use crate::Overview;
@@ -37,6 +39,15 @@ pub fn render(_: &mut super::Demos, _: &mut Window, cx: &mut Context<Overview>) 
                     .text_color(theme.colors.muted_foreground)
                     .child("Both are this window's own."),
             ),
+            cx,
+        ),
+        section(
+            "The window's buttons",
+            "Three lights at the bar's start, where the desktop leaves the buttons to the window: close, minimize, and zoom. The pointer on any of them shows what each does, and a window that is not the one in use dims them. These act on this window.",
+            h_flex()
+                .gap_8()
+                .child(div().id("lights-lit").child(WindowLights::all(true)))
+                .child(div().id("lights-dimmed").child(WindowLights::all(false))),
             cx,
         ),
         section(

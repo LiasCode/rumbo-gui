@@ -34,7 +34,7 @@ const CONTEXT: &str = "Slider";
 
 /// How wide the thumb is, and how thick the track.
 const THUMB: Rems = rems_from_px(16.);
-const TRACK: Rems = rems_from_px(6.);
+const TRACK: Rems = rems_from_px(4.);
 
 /// How many steps Page Up and Page Down move it.
 const PAGE: f32 = 10.;
@@ -228,10 +228,8 @@ impl RenderOnce for Slider {
             .ml(-side / 2.)
             .size(side)
             .rounded_full()
-            .border_1()
-            .border_color(colors.primary)
-            .bg(colors.background)
-            .shadow_sm()
+            .bg(colors.knob)
+            .shadow(theme.floating_shadow_small())
             .when(!self.disabled, |thumb| {
                 let ring = ring.clone();
 

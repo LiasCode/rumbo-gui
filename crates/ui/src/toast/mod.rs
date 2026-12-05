@@ -24,7 +24,7 @@ pub use queue::ToastId;
 use crate::button::{Button, ClickHandler};
 use crate::icon::{Icon, IconName};
 use crate::root::{h_flex, v_flex};
-use crate::size::{Sizable as _, Size, rems_from_px};
+use crate::size::{BODY, Sizable as _, Size, rems_from_px};
 use crate::theme::ActiveTheme as _;
 use crate::tone::Tone;
 
@@ -213,11 +213,11 @@ impl RenderOnce for Toaster {
                 let words = v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap_1()
-                    .text_sm()
+                    .gap_0p5()
+                    .text_size(BODY)
                     .child(
                         div()
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .child(toast.title.clone()),
                     )
                     .when_some(toast.description.clone(), |words, description| {

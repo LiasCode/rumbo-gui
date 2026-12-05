@@ -12,7 +12,7 @@ use gpui::{
 use crate::check_row::{self, Words};
 use crate::focus;
 use crate::size::{Sizable, Size, rems_from_px};
-use crate::theme::{ActiveTheme as _, ThemeMode};
+use crate::theme::ActiveTheme as _;
 use crate::{ChangeHandler, child_id};
 
 /// How long the knob takes to slide.
@@ -115,8 +115,8 @@ impl RenderOnce for Switch {
         let colors = theme.colors;
 
         let (width, height, knob) = match self.size {
-            Size::XSmall | Size::Small => (rems_from_px(28.), rems_from_px(16.), rems_from_px(12.)),
-            Size::Medium | Size::Large => (rems_from_px(32.), rems_from_px(18.), rems_from_px(14.)),
+            Size::XSmall | Size::Small => (rems_from_px(26.), rems_from_px(15.), rems_from_px(13.)),
+            Size::Medium | Size::Large => (rems_from_px(34.), rems_from_px(20.), rems_from_px(18.)),
         };
         let inset = (height - knob) / 2.;
         let travel = width - knob - inset * 2.;
@@ -124,11 +124,6 @@ impl RenderOnce for Switch {
         let track = match self.checked {
             true => colors.primary,
             false => colors.switch,
-        };
-        let knob_color = match (self.checked, theme.mode) {
-            (true, _) => colors.primary_foreground,
-            (false, ThemeMode::Light) => colors.background,
-            (false, ThemeMode::Dark) => colors.foreground,
         };
 
         // Where the knob rests for a value, from the track's left edge.
@@ -147,8 +142,8 @@ impl RenderOnce for Switch {
             .top(inset)
             .size(knob)
             .rounded_full()
-            .bg(knob_color)
-            .shadow_sm();
+            .bg(colors.knob)
+            .shadow(theme.control_shadow());
 
         let knob = match changes {
             0 => knob.left(rest(1.)).into_any_element(),

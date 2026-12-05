@@ -39,6 +39,7 @@ use ui::{
     Toasts, h_flex, rems_from_px, v_flex,
 };
 
+use crate::choices::Once;
 use crate::commands::{self, Command};
 use crate::connection::Incoming;
 use crate::conversation::{Change, Conversation, ItemId, Kind, MessageMark, RowGroup, Source};
@@ -59,6 +60,9 @@ pub use hosts::Launcher;
 actions!(workspace, [CancelRun, ToggleChanges, ToggleDetails]);
 
 const KEY_CONTEXT: &str = "Workspace";
+
+/// How often what says how long a run has worked is drawn again.
+const TICK: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What the composer says Enter will do, with and without a run.
 const TASK_HINT: &str = "Give rumbo a task";
@@ -140,6 +144,9 @@ enum Pending {
     Steer {
         session: String,
         item: ItemId,
+        /// The files given with it that are no image, named once the run
+        /// has it.
+        files: Vec<String>,
     },
     /// The history of a session, for its view.
     History(String),
@@ -294,6 +301,12 @@ pub struct Workspace {
     /// The images pasted into the composer, which go with what is sent
     /// next.
     pasted: Vec<Picture>,
+    /// The files given in the composer that are no image the window
+    /// shows, by their paths, which go with what is sent next too.
+    attached: Vec<String>,
+    /// What the next task uses in place of what the session keeps, when
+    /// the picker chose it for one task.
+    once: Option<Once>,
     palette: Entity<CommandPaletteState>,
     /// The picker waits for what the provider offers.
     picking: bool,
@@ -332,6 +345,9 @@ pub struct Workspace {
     dialogs: Entity<Dialogs>,
     toasts: Entity<Toasts>,
     _listing: Option<Task<()>>,
+    /// Draws the window again each second while a run works, so how long
+    /// it has worked keeps time.
+    ticking: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -383,6 +399,8 @@ impl Workspace {
             host_functions: initialize.functions,
             composer,
             pasted: Vec::new(),
+            attached: Vec::new(),
+            once: None,
             palette,
             picking: false,
             form: None,
@@ -404,6 +422,7 @@ impl Workspace {
             dialogs,
             toasts,
             _listing: None,
+            ticking: None,
             _subscriptions: subscriptions,
         };
 
@@ -956,7 +975,9 @@ impl Workspace {
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.composer.read(cx).value().trim().to_string();
 
-        if (text.is_empty() && self.pasted.is_empty()) || self.ended.is_some() {
+        let nothing = text.is_empty() && self.pasted.is_empty() && self.attached.is_empty();
+
+        if nothing || self.ended.is_some() {
             return;
         }
 
@@ -968,7 +989,11 @@ impl Workspace {
             .update(cx, |state, cx| state.set_value("", window, cx));
 
         let images = std::mem::take(&mut self.pasted);
-        let sent = picture::paths(&images);
+        let others = std::mem::take(&mut self.attached);
+        let sent: Vec<String> = picture::paths(&images)
+            .into_iter()
+            .chain(others.iter().cloned())
+            .collect();
         let current = self.current.clone();
 
         match self.view(&current, cx).run {
@@ -984,6 +1009,7 @@ impl Workspace {
                 let pending = Pending::Steer {
                     session: current.clone(),
                     item,
+                    files: others.clone(),
                 };
                 let params = SteerParams {
                     run,
@@ -995,31 +1021,68 @@ impl Workspace {
                     .request(protocol::METHOD_STEER, params, pending)
                     .is_none()
                 {
-                    self.unheard(&current, item, "The host is gone", window, cx);
+                    self.unheard(&current, item, others, "The host is gone", window, cx);
                 }
 
                 self.set_hint(cx);
             }
 
-            None => self.start(
-                RunParams {
-                    objective: text.clone(),
-                    files: sent,
-                    ..RunParams::default()
-                },
-                text,
-                images,
-                window,
-                cx,
-            ),
+            None => {
+                // What the picker chose for one task goes with this one.
+                let once = self.once.take().unwrap_or_default();
+
+                self.start(
+                    RunParams {
+                        objective: text.clone(),
+                        files: sent,
+                        model: once.model,
+                        options: once.options,
+                        ..RunParams::default()
+                    },
+                    text,
+                    images,
+                    window,
+                    cx,
+                );
+                self.name_files(&current, others, cx);
+            }
         }
 
         cx.notify();
     }
 
+    /// Names, after the person's message, the files given with it that are
+    /// no image the window shows.
+    fn name_files(&mut self, session: &str, others: Vec<String>, cx: &mut Context<Self>) {
+        if others.is_empty() {
+            return;
+        }
+
+        let Some(view) = self.views.get_mut(session) else {
+            return;
+        };
+
+        let change = view.conversation.push(Kind::Files(others));
+
+        self.show(session, change, cx);
+    }
+
+    /// Whether the last run of the session shown stopped before it finished
+    /// its task, so it can be continued where it stopped.
+    pub(super) fn can_resume(&self) -> bool {
+        self.ended.is_none()
+            && self.views.get(&self.current).is_some_and(|view| {
+                view.run.is_none()
+                    && matches!(
+                        view.conversation.items().last().map(|item| &item.kind),
+                        Some(Kind::Stopped { .. })
+                    )
+            })
+    }
+
     /// Continues the unfinished run of the session shown. It is not a
     /// message of the person's, so it shows as a note.
-    fn resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let params = RunParams {
             resume: true,
             ..RunParams::default()
@@ -1066,7 +1129,39 @@ impl Workspace {
         self.started.insert(id, std::time::Instant::now());
         self.show(&current, change, cx);
         self.set_hint(cx);
+        self.tick(cx);
         cx.notify();
+    }
+
+    /// Draws the window again each second until no run works.
+    fn tick(&mut self, cx: &mut Context<Self>) {
+        if self.ticking.is_some() {
+            return;
+        }
+
+        self.ticking = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(TICK).await;
+
+                let working = this.update(cx, |this, cx| {
+                    cx.notify();
+                    !this.runs.is_empty()
+                });
+
+                if !matches!(working, Ok(true)) {
+                    break;
+                }
+            }
+
+            let _ = this.update(cx, |this, _| this.ticking = None);
+        }));
+    }
+
+    /// How long the run of the session shown has worked, in seconds.
+    pub(super) fn worked(&self) -> Option<u64> {
+        let run = self.views.get(&self.current)?.run?;
+
+        Some(self.started.get(&run)?.elapsed().as_secs())
     }
 
     /// Gives up the provider's function in progress, else cancels the run
@@ -1137,9 +1232,10 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Calls a function of the host by name, as the sidebar and the picker
-    /// do. One the host did not describe is not called, and says so.
-    fn call_host(
+    /// Calls a function of the host by name, as the sidebar, the picker,
+    /// and the settings do. One the host did not describe is not called,
+    /// and says so.
+    pub fn call_host(
         &mut self,
         name: &str,
         params: Option<Json>,
@@ -1318,7 +1414,11 @@ impl Workspace {
         match pending {
             Pending::Run => self.run_ended(id, answer, window, cx),
 
-            Pending::Steer { session, item } => self.steered(session, item, answer, window, cx),
+            Pending::Steer {
+                session,
+                item,
+                files,
+            } => self.steered(session, item, files, answer, window, cx),
 
             Pending::History(session) => {
                 let told: HistoryResult = match answer {
@@ -1513,6 +1613,7 @@ impl Workspace {
         &mut self,
         session: String,
         item: ItemId,
+        files: Vec<String>,
         answer: Result<Json, RpcError>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1529,9 +1630,10 @@ impl Workspace {
                 let change = view.conversation.heard(item);
 
                 self.show(&session, change, cx);
+                self.name_files(&session, files, cx);
             }
 
-            Err(error) => self.unheard(&session, item, &error.message, window, cx),
+            Err(error) => self.unheard(&session, item, files, &error.message, window, cx),
         }
     }
 
@@ -1541,6 +1643,7 @@ impl Workspace {
         &mut self,
         session: &str,
         item: ItemId,
+        files: Vec<String>,
         why: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1555,9 +1658,14 @@ impl Workspace {
 
         self.show(session, change, cx);
 
-        if self.composer.read(cx).value().is_empty() && self.pasted.is_empty() {
+        let empty = self.composer.read(cx).value().is_empty()
+            && self.pasted.is_empty()
+            && self.attached.is_empty();
+
+        if empty {
             self.fill(text, window, cx);
             self.pasted = images;
+            self.attached = files;
 
             let said = format!("{why}; Enter sends it as a new task");
 
@@ -2021,6 +2129,18 @@ impl Workspace {
     /// The provider and the model of the session shown, as the host said.
     /// A session can start before its model is chosen, which the picker
     /// does, and a task is refused until then.
+    /// The provider and the model of the session shown, as the settings
+    /// say them.
+    pub fn model_shown(&self) -> String {
+        self.model_name()
+    }
+
+    /// Opens the picker of the session's provider, model, and options, as
+    /// the settings do.
+    pub fn pick(&mut self, cx: &mut Context<Self>) {
+        self.open_picker(cx);
+    }
+
     fn model_name(&self) -> String {
         if self.model().is_empty() {
             format!("{} · no model yet", self.provider())
@@ -2038,9 +2158,21 @@ impl Render for Workspace {
         // ends and the composer says so.
         let work = match self.blank && self.ended.is_none() {
             true => work.child(self.render_blank(cx)),
-            false => work
-                .child(self.render_conversation(window, cx))
-                .child(self.render_composer(cx)),
+            false => {
+                // Beside the rail of the person's messages, the composer
+                // leaves the room the conversation does.
+                let railed = self
+                    .views
+                    .get(&self.current)
+                    .is_some_and(|view| !view.marks.is_empty());
+
+                work.child(self.render_conversation(window, cx)).child(
+                    div()
+                        .w_full()
+                        .when(railed, |foot| foot.pr(rems_from_px(marks::ROOM)))
+                        .child(self.render_composer(cx)),
+                )
+            }
         };
 
         // The conversation keeps no least width, as before the panel could

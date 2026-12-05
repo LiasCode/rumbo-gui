@@ -4,13 +4,16 @@
 //! which act on the project shown.
 
 use gpui::{
-    AnyElement, Context, IntoElement, ParentElement as _, Styled as _, div,
+    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Rems, Styled as _, div,
     prelude::FluentBuilder as _, px,
 };
 use ui::{
-    ActiveTheme as _, Breadcrumb, BreadcrumbItem, Button, IconName, Sizable as _, TitleBar, h_flex,
-    rems_from_px,
+    ActiveTheme as _, BODY, Button, CAPTION, IconName, TitleBar, h_flex, rems_from_px, v_flex,
 };
+
+/// How tall the window's bar is: a toolbar of macOS, which is its title bar
+/// too.
+const TOOLBAR_HEIGHT: Rems = rems_from_px(46.);
 
 use super::{
     CloseSettings, GoBack, GoForward, OpenPalette, OpenSettings, Shell, State, ToggleSidebar,
@@ -26,7 +29,6 @@ impl Shell {
 
         let back = Button::new("go-back")
             .ghost()
-            .small()
             .icon(IconName::ChevronLeft)
             .disabled(!can_go_back)
             .tooltip("Back (Alt-Left)")
@@ -34,7 +36,6 @@ impl Shell {
 
         let forward = Button::new("go-forward")
             .ghost()
-            .small()
             .icon(IconName::ChevronRight)
             .disabled(!can_go_forward)
             .tooltip("Forward (Alt-Right)")
@@ -42,9 +43,7 @@ impl Shell {
 
         let commands = Button::new("commands")
             .ghost()
-            .small()
             .icon(IconName::Search)
-            .label("Commands")
             .disabled(!has_commands)
             .tooltip(if has_commands {
                 "The commands of rumbo and the provider (Ctrl-P)"
@@ -59,7 +58,6 @@ impl Shell {
             if settings_shown {
                 Button::new("done")
                     .primary()
-                    .small()
                     .label("Done")
                     .tooltip("Back to the work (Escape)")
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -68,7 +66,6 @@ impl Shell {
             } else {
                 Button::new("settings")
                     .ghost()
-                    .small()
                     .icon(IconName::Settings)
                     .tooltip("Settings (Ctrl-,)")
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -83,46 +80,39 @@ impl Shell {
             .filter(|_| !settings_shown)
             .map(|workspace| workspace.update(cx, |workspace, cx| workspace.render_actions(cx)));
 
-        TitleBar::new().h(rems_from_px(42.)).child(
+        // Over a sidebar that is shown, the bar is in two parts, and the
+        // sidebar's has the window's buttons.
+        let bar = match self.sidebar_shown() {
+            true => TitleBar::new().id("toolbar").inner().pl_2(),
+            false => TitleBar::new().id("toolbar"),
+        };
+
+        bar.h(TOOLBAR_HEIGHT).child(
             h_flex()
                 .flex_1()
                 .min_w_0()
                 .pr_2()
-                .py(rems_from_px(4.))
                 .gap_2()
                 .justify_between()
                 .child(
                     h_flex()
                         .min_w_0()
-                        .gap_1()
-                        .when(!settings_shown, |row| {
-                            row.child(
-                                Button::new("toggle-sidebar")
-                                    .ghost()
-                                    .small()
-                                    .icon(if self.preferred.preferences.sidebar_hidden {
-                                        IconName::PanelLeftOpen
-                                    } else {
-                                        IconName::PanelLeftClose
-                                    })
-                                    .tooltip("Show or put away the sidebar (Ctrl-B)")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.toggle_sidebar(&ToggleSidebar, window, cx)
-                                    })),
-                            )
+                        .gap_0p5()
+                        .when(!settings_shown && !self.sidebar_shown(), |row| {
+                            row.child(self.render_sidebar_toggle(cx))
                         })
                         .child(back)
                         .child(forward)
-                        .child(div().min_w_0().pl_1().child(self.render_place(cx))),
+                        .child(div().min_w_0().pl_2().child(self.render_place(cx))),
                 )
                 .child(
                     h_flex()
                         .flex_shrink_0()
-                        .gap_1()
+                        .gap_0p5()
                         .when_some(session_actions, |row, actions| {
                             row.child(actions).child(
                                 div()
-                                    .mx_1()
+                                    .mx_1p5()
                                     .w(px(1.))
                                     .h(rems_from_px(16.))
                                     .bg(cx.theme().colors.border),
@@ -134,13 +124,63 @@ impl Shell {
         )
     }
 
-    /// Where the window is: the settings, or the project shown and its
-    /// session.
+    /// The part of the window's bar over the sidebar, which has the
+    /// window's buttons at its start, then what puts the sidebar away, and
+    /// at its end what starts work.
+    pub(super) fn render_sidebar_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        TitleBar::new()
+            .id("sidebar-bar")
+            .h(TOOLBAR_HEIGHT)
+            .border_b_0()
+            .bg(cx.theme().colors.sidebar)
+            .child(
+                h_flex()
+                    .flex_1()
+                    .pr_2()
+                    .justify_between()
+                    .child(self.render_sidebar_toggle(cx))
+                    .child(self.render_sidebar_actions(cx)),
+            )
+    }
+
+    /// The button that shows the sidebar or puts it away.
+    fn render_sidebar_toggle(&self, cx: &mut Context<Self>) -> Button {
+        Button::new("toggle-sidebar")
+            .ghost()
+            .icon(IconName::PanelLeft)
+            .tooltip("Show or put away the sidebar (Ctrl-B)")
+            .on_click(
+                cx.listener(|this, _, window, cx| this.toggle_sidebar(&ToggleSidebar, window, cx)),
+            )
+    }
+
+    /// Where the window is, as a window of macOS titles itself: the
+    /// session shown over the project it is of, or the settings.
     fn render_place(&self, cx: &mut Context<Self>) -> AnyElement {
+        let title = |title: String, under: Option<String>, cx: &mut Context<Self>| {
+            let muted = cx.theme().colors.muted_foreground;
+
+            v_flex()
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(BODY)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+                .children(under.map(|under| {
+                    div()
+                        .truncate()
+                        .text_size(CAPTION)
+                        .text_color(muted)
+                        .child(under)
+                }))
+                .into_any_element()
+        };
+
         if self.settings.is_some() {
-            return Breadcrumb::new("place")
-                .child(BreadcrumbItem::new("Settings"))
-                .into_any_element();
+            return title("Settings".into(), None, cx);
         }
 
         let Some(project) = self.selected.and_then(|id| self.project(id)) else {
@@ -152,10 +192,11 @@ impl Shell {
             State::Starting { .. } => self.opening_name(project, cx),
             _ => None,
         };
+        let folder = folder_name(&project.dir);
 
-        Breadcrumb::new("place")
-            .child(BreadcrumbItem::new(folder_name(&project.dir)))
-            .children(session.map(BreadcrumbItem::new))
-            .into_any_element()
+        match session {
+            Some(session) => title(session, Some(folder), cx),
+            None => title(folder, None, cx),
+        }
     }
 }

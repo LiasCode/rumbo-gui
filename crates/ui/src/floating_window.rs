@@ -21,7 +21,7 @@ use crate::child_id;
 use crate::icon::IconName;
 use crate::overlay::{self, Dismiss};
 use crate::root::{h_flex, v_flex};
-use crate::size::{Sizable as _, rems_from_px};
+use crate::size::{BODY, Sizable as _, rems_from_px};
 use crate::theme::ActiveTheme as _;
 
 /// How much of a window's top stays in the window, so its title can be
@@ -233,13 +233,13 @@ impl RenderOnce for FloatingWindow {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_base()
+                    .text_size(rems_from_px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.title),
             )
             .child(close_button);
 
-        let mut body = v_flex().gap_3().px_4().pt_2().pb_4().text_sm();
+        let mut body = v_flex().gap_3().px_4().pt_2().pb_4().text_size(BODY);
 
         body.style().refine(&self.style);
 

@@ -30,8 +30,11 @@ pub(crate) fn words(words: Words, disabled: bool, size: Size, cx: &App) -> Optio
 
     let muted = cx.theme().colors.muted_foreground;
 
+    // The words take the room left beside the control, and wrap in it.
     Some(
         v_flex()
+            .flex_1()
+            .min_w_0()
             .gap_0p5()
             .when_some(words.label, |column, label| {
                 column.child(Label::new(label).with_size(size).disabled(disabled))

@@ -24,7 +24,7 @@ use crate::focus;
 use crate::icon::{Icon, IconName};
 use crate::root::h_flex;
 use crate::scroll::Scrollbar;
-use crate::size::{Sizable as _, rems_from_px};
+use crate::size::{BODY, Sizable as _, rems_from_px};
 use crate::theme::ActiveTheme as _;
 
 actions!(
@@ -582,9 +582,14 @@ impl RenderOnce for Table {
                                 .when(place + 1 < count, |row| {
                                     row.border_b_1().border_color(colors.border)
                                 })
-                                .map(|row| match chosen {
-                                    true => row.bg(colors.muted),
-                                    false => row.hover(|style| style.bg(colors.muted.opacity(0.5))),
+                                // The row chosen is filled with the accent,
+                                // and the others are told apart in turns.
+                                .map(|row| match (chosen, place % 2) {
+                                    (true, _) => {
+                                        row.bg(colors.primary).text_color(colors.primary_foreground)
+                                    }
+                                    (false, 1) => row.bg(colors.muted.opacity(0.6)),
+                                    (false, _) => row,
                                 })
                                 .children(state.columns.iter().enumerate().map(
                                     |(index, column)| {
@@ -634,7 +639,7 @@ impl RenderOnce for Table {
             .border_color(colors.border)
             .bg(colors.background)
             .overflow_hidden()
-            .text_sm()
+            .text_size(BODY)
             .key_context(CONTEXT)
             .track_focus(&focus)
             .on_action(window.listener_for(&entity, TableState::previous))

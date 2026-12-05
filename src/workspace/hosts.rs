@@ -600,7 +600,7 @@ impl Workspace {
 
         for id in asked {
             match self.pending.remove(&id) {
-                Some((_, Pending::Steer { session, item })) => waiting.push((session, item)),
+                Some((_, Pending::Steer { session, item, .. })) => waiting.push((session, item)),
 
                 Some((_, Pending::Run)) => {
                     self.started.remove(&id);

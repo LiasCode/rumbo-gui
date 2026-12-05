@@ -36,6 +36,37 @@ impl Theme {
     }
 }
 
+/// The typeface the window is drawn in. Inter is the nearest to the one
+/// macOS draws in, which the window looks like, so it is the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Face {
+    #[default]
+    Inter,
+    Montserrat,
+    Shantell,
+    /// The desktop's interface font.
+    System,
+}
+
+impl Face {
+    pub const ALL: [Face; 4] = [Face::Inter, Face::Montserrat, Face::Shantell, Face::System];
+
+    pub fn label(self) -> &'static str {
+        self.typeface().name()
+    }
+
+    /// The typeface of the components it names.
+    pub fn typeface(self) -> ui::Typeface {
+        match self {
+            Face::Inter => ui::Typeface::Inter,
+            Face::Montserrat => ui::Typeface::Montserrat,
+            Face::Shantell => ui::Typeface::ShantellSans,
+            Face::System => ui::Typeface::System,
+        }
+    }
+}
+
 /// How wide the conversation grows on a large window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -95,6 +126,8 @@ pub fn zoom_out(zoom: u32) -> u32 {
 #[serde(default)]
 pub struct Preferences {
     pub theme: Theme,
+    /// The typeface everything is drawn in.
+    pub typeface: Face,
     /// The sidebar is put away, for more room for the work.
     pub sidebar_hidden: bool,
     /// The sidebar's width in pixels at the interface's own size; none keeps
@@ -145,6 +178,17 @@ impl Preferences {
 
         if pinned {
             self.pinned.push(root.to_string());
+        }
+    }
+
+    /// The preferences as they are at first, for what the settings show.
+    /// What the person arranged in the window itself stays: the projects
+    /// pinned, and whether the sidebar is put away.
+    pub fn restored(&self) -> Preferences {
+        Preferences {
+            pinned: self.pinned.clone(),
+            sidebar_hidden: self.sidebar_hidden,
+            ..Preferences::default()
         }
     }
 
@@ -209,6 +253,27 @@ pub fn save(preferences: &Preferences, path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restoring_keeps_what_was_arranged_in_the_window() {
+        let mut preferences = Preferences {
+            theme: Theme::Dark,
+            editor: "code".into(),
+            sidebar_hidden: true,
+            ..Preferences::default()
+        };
+
+        preferences.set_zoom(150);
+        preferences.set_pinned("/work/app", true);
+
+        let restored = preferences.restored();
+
+        assert_eq!(restored.theme, Theme::default());
+        assert_eq!(restored.editor, "");
+        assert_eq!(restored.zoom(), OWN_ZOOM);
+        assert_eq!(restored.pinned, ["/work/app"]);
+        assert!(restored.sidebar_hidden);
+    }
 
     /// A folder of its own for one test, removed when it ends.
     struct Scratch(PathBuf);
@@ -299,6 +364,27 @@ mod tests {
         assert_eq!(problem, None);
         assert!(!kept.desktop_notifications);
         assert!(!Preferences::default().desktop_notifications);
+    }
+
+    #[test]
+    fn draws_in_inter_until_another_typeface_is_chosen() {
+        let scratch = Scratch::new("typeface");
+        let file = scratch.0.join("preferences.json");
+
+        // A file kept before the window could choose its typeface.
+        fs::create_dir_all(&scratch.0).unwrap();
+        fs::write(&file, r#"{"theme": "dark"}"#).unwrap();
+
+        assert_eq!(load(&file).0.typeface, Face::Inter);
+
+        fs::write(&file, r#"{"typeface": "montserrat"}"#).unwrap();
+
+        let (kept, problem) = load(&file);
+
+        assert_eq!(problem, None);
+        assert_eq!(kept.typeface, Face::Montserrat);
+        assert_eq!(kept.typeface.typeface(), ui::Typeface::Montserrat);
+        assert_eq!(Face::Shantell.label(), "Shantell Sans");
     }
 
     #[test]

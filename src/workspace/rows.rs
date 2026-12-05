@@ -153,7 +153,12 @@ pub(super) fn render_row(
         Kind::Stopped {
             cancelled: true, ..
         } => row
-            .child(note(IconName::CircleStop, "Cancelled".into(), muted))
+            .child(
+                h_flex()
+                    .gap_3()
+                    .child(note(IconName::CircleStop, "Cancelled".into(), muted))
+                    .children(resume_button(workspace, view, item, this)),
+            )
             .into_any_element(),
 
         Kind::Stopped { reason, .. } => row
@@ -175,7 +180,8 @@ pub(super) fn render_row(
                             .gap_1()
                             .child(div().child("The run failed"))
                             .child(div().text_xs().text_color(muted).child(reason.clone())),
-                    ),
+                    )
+                    .children(resume_button(workspace, view, item, this)),
             )
             .into_any_element(),
 
@@ -236,6 +242,44 @@ impl Workspace {
             Source::Extension(name) if name.is_empty() => "[extension]".into(),
             Source::Extension(name) => format!("[extension {name}]"),
         }
+    }
+}
+
+/// What continues the session's last run where it stopped, under the note
+/// of how it stopped, while nothing came after it.
+fn resume_button(
+    workspace: &WeakEntity<Workspace>,
+    view: &super::SessionView,
+    item: &Item,
+    this: &Workspace,
+) -> Option<Button> {
+    let last = view.conversation.items().last()?.id == item.id;
+
+    if !last || !this.can_resume() {
+        return None;
+    }
+
+    let workspace = workspace.clone();
+
+    Some(
+        Button::new(("resume-run", item.id))
+            .outline()
+            .xsmall()
+            .icon(IconName::RotateCw)
+            .label("Continue")
+            .tooltip("Continue the run where it stopped")
+            .on_click(move |_, window, cx| {
+                let _ = workspace.update(cx, |this, cx| this.resume(window, cx));
+            }),
+    )
+}
+
+/// How long a run has worked, as a clock counts it: seconds, then minutes
+/// and seconds.
+pub(super) fn clock(seconds: u64) -> String {
+    match seconds {
+        seconds if seconds < 60 => format!("{seconds}s"),
+        seconds => format!("{}m {:02}s", seconds / 60, seconds % 60),
     }
 }
 
@@ -634,6 +678,13 @@ fn shortened(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_how_long_a_run_has_worked() {
+        assert_eq!(clock(0), "0s");
+        assert_eq!(clock(59), "59s");
+        assert_eq!(clock(125), "2m 05s");
+    }
 
     #[test]
     fn says_how_long_a_run_took_in_words() {

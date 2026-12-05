@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable,
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Refineable as _, Rems,
     RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement,
     Styled, Subscription, Window, actions, div, prelude::FluentBuilder as _,
@@ -17,7 +17,7 @@ use crate::icon::{Icon, IconName};
 use crate::input::Input;
 use crate::root::v_flex;
 use crate::scroll::Scrollbar;
-use crate::size::{Sizable as _, rems_from_px};
+use crate::size::{BODY, CAPTION, Sizable as _, rems_from_px};
 use crate::text::{InputEvent, InputState};
 use crate::theme::ActiveTheme as _;
 
@@ -305,7 +305,8 @@ impl RenderOnce for CommandPalette {
                         .px_2()
                         .pt_2()
                         .pb_1()
-                        .text_xs()
+                        .text_size(CAPTION)
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(colors.muted_foreground)
                         .child(group.label.clone())
                         .into_any_element(),
@@ -325,9 +326,9 @@ impl RenderOnce for CommandPalette {
                     .px_2()
                     .py_1p5()
                     .rounded(radius)
-                    .text_sm()
+                    .text_size(BODY)
                     .when(lit, |row| {
-                        row.bg(colors.accent).text_color(colors.accent_foreground)
+                        row.bg(colors.primary).text_color(colors.primary_foreground)
                     })
                     .map(|item| match command.disabled {
                         true => item.opacity(0.5),
@@ -349,8 +350,11 @@ impl RenderOnce for CommandPalette {
                     .when(!command.description.is_empty(), |item| {
                         item.child(
                             div()
-                                .text_xs()
-                                .text_color(colors.muted_foreground)
+                                .text_size(CAPTION)
+                                .text_color(match lit {
+                                    true => colors.primary_foreground.opacity(0.85),
+                                    false => colors.muted_foreground,
+                                })
                                 .child(command.description.clone()),
                         )
                     })
@@ -372,7 +376,7 @@ impl RenderOnce for CommandPalette {
                         .px_2()
                         .py_6()
                         .text_center()
-                        .text_sm()
+                        .text_size(BODY)
                         .text_color(colors.muted_foreground)
                         .child("No commands match"),
                 )
@@ -403,8 +407,9 @@ impl RenderOnce for CommandPalette {
             .child(
                 div().pb_2().border_b_1().border_color(colors.border).child(
                     Input::new(&search)
+                        .large()
                         .bare(true)
-                        .prefix(Icon::new(IconName::Search).small()),
+                        .prefix(Icon::new(IconName::Search).large()),
                 ),
             )
             .child(

@@ -324,7 +324,12 @@ impl Conversation {
                 self.name_files(others, change)
             }
 
-            protocol::EVENT_ENDED => self.end(&event.status, &event.text),
+            // A history says how long a run took, when its session knows.
+            protocol::EVENT_ENDED => {
+                let seconds = (event.took > 0).then_some(event.took as u64 / 1000);
+
+                self.end_after(&event.status, &event.text, seconds)
+            }
 
             protocol::EVENT_CONTEXT => self.push(Kind::Context(event.sections.clone())),
 
@@ -952,6 +957,32 @@ mod tests {
             })
         );
         assert_eq!(conversation.end_after("done", "", None), Change::Nothing);
+    }
+
+    #[test]
+    fn a_history_says_how_long_a_run_took_when_its_session_knows() {
+        let mut conversation = Conversation::default();
+
+        conversation.earlier(&[
+            event(json!({"type": "objective", "text": "fix the test"})),
+            event(json!({"type": "tool_started", "name": "bash", "args": {"command": "ls"}})),
+            event(json!({"type": "ended", "status": "done", "took": 12840})),
+            event(json!({"type": "objective", "text": "and its docs"})),
+            event(json!({"type": "ended", "status": "done"})),
+        ]);
+
+        let finished: Vec<Kind> = kinds(&conversation)
+            .into_iter()
+            .filter(|kind| matches!(kind, Kind::Finished { .. }))
+            .collect();
+
+        assert_eq!(
+            finished,
+            [Kind::Finished {
+                seconds: 12,
+                tools: 1
+            }]
+        );
     }
 
     #[test]

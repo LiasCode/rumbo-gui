@@ -12,6 +12,13 @@ use crate::conversation::MessageMark;
 
 const SPRING: SpringConfig = SpringConfig::new(560., 40., 1.);
 
+/// How wide the rail is, and the room between it and the window's edge, in
+/// pixels at the interface's own size: what the conversation gives up to
+/// it, which the composer under it gives up too, to stay under its middle.
+const WIDTH: f32 = 34.;
+const EDGE: f32 = 4.;
+pub(super) const ROOM: f32 = WIDTH + EDGE;
+
 /// The dash under the pointer extends most, with a falloff to either side.
 fn extension(index: usize, hovered: Option<usize>) -> f32 {
     match hovered.map(|hovered| index.abs_diff(hovered)) {
@@ -33,15 +40,16 @@ pub(super) fn rail(
     let hover = window.use_keyed_state((id.clone(), "hover"), cx, |_, _| None::<usize>);
     let hovered = *hover.read(cx);
     let colors = cx.theme().colors;
-    let width = rems_from_px(34.);
+    let width = rems_from_px(WIDTH);
     let height = rems_from_px(9.);
 
-    v_flex().flex_none().h_full().justify_center().pr_1().child(
-        v_flex()
-            .id(id)
-            .max_h_full()
-            .overflow_y_scroll()
-            .children(marks.iter().enumerate().map(|(index, mark)| {
+    v_flex()
+        .flex_none()
+        .h_full()
+        .justify_center()
+        .pr(rems_from_px(EDGE))
+        .child(v_flex().id(id).max_h_full().overflow_y_scroll().children(
+            marks.iter().enumerate().map(|(index, mark)| {
                 let hover = hover.clone();
                 let scroller = scroller.clone();
                 let row = mark.row;
@@ -102,8 +110,8 @@ pub(super) fn rail(
                             }),
                     )
                     .child(dash)
-            })),
-    )
+            }),
+        ))
 }
 
 #[cfg(test)]

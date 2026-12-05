@@ -46,7 +46,8 @@ fn specimen(index: usize, typeface: Typeface, cx: &mut Context<Overview>) -> Any
 
     let about = match (typeface.is_loaded(cx), typeface) {
         (false, _) => "It did not load: what shows here is the desktop's font.",
-        (true, Typeface::Montserrat) => "Geometric and plain, for work. Bundled.",
+        (true, Typeface::Inter) => "Neutral and compact, as macOS draws. Bundled.",
+        (true, Typeface::Montserrat) => "Geometric and plain. Bundled.",
         (true, Typeface::ShantellSans) => "Hand-drawn and friendly. Bundled.",
         (true, Typeface::System) => "The desktop's interface font.",
     };

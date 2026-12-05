@@ -112,9 +112,80 @@ pub fn changes(rows: &[Row]) -> Result<Vec<Change>, String> {
     Ok(changes)
 }
 
+/// What one task uses in place of what its session keeps, which is left as
+/// it is: a model of the session's provider, and option values.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Once {
+    pub model: String,
+    pub options: Map<String, Json>,
+}
+
+impl Once {
+    pub fn is_empty(&self) -> bool {
+        self.model.is_empty() && self.options.is_empty()
+    }
+
+    /// It in words, as the composer says it: the model, then each option.
+    pub fn said(&self) -> String {
+        let model = (!self.model.is_empty()).then(|| self.model.clone());
+        let options = self
+            .options
+            .iter()
+            .map(|(name, value)| format!("{name}={}", words(value)));
+
+        model
+            .into_iter()
+            .chain(options)
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+}
+
+/// What the rows change for one task alone. A run names a model and
+/// option values, so another provider is the session's to take first, and
+/// an option cannot be given back to the provider's own for one task.
+pub fn once(rows: &[Row]) -> Result<Once, String> {
+    let mut once = Once::default();
+
+    for row in rows.iter().filter(|row| row.changed()) {
+        let name = &row.parameter.name;
+        let text = row.after.trim();
+
+        match (row.role, name.as_str()) {
+            (Role::Use, "model") if text.is_empty() => return Err("Model is needed".into()),
+
+            (Role::Use, "model") => once.model = text.to_string(),
+
+            (Role::Use, _) => {
+                return Err(format!(
+                    "One task cannot change the {name}: apply it to the session"
+                ));
+            }
+
+            (Role::Option, _) if text.is_empty() => {
+                return Err(format!(
+                    "{} needs a value: one task cannot give it back",
+                    commands::capitalized(name)
+                ));
+            }
+
+            (Role::Option, _) => {
+                once.options
+                    .insert(name.clone(), commands::encode(row.parameter, text)?);
+            }
+        }
+    }
+
+    Ok(once)
+}
+
 fn words(value: &Json) -> String {
     match value {
         Json::String(text) => text.clone(),
+        // A whole number reads as one, however it is kept.
+        Json::Number(number) if number.as_f64().is_some_and(|number| number.fract() == 0.) => {
+            format!("{}", number.as_f64().unwrap_or_default() as i64)
+        }
         other => other.to_string(),
     }
 }
@@ -213,6 +284,42 @@ mod tests {
             Ok(vec![Change::Use(
                 json!({"provider": "openai", "model": "gpt"})
             )])
+        );
+    }
+
+    #[test]
+    fn one_task_takes_a_model_and_option_values_of_its_own() {
+        let provider = parameter("provider", "string");
+        let model = parameter("model", "string");
+        let effort = parameter("effort", "string");
+        let depth = parameter("depth", TYPE_NUMBER);
+
+        let rows = [
+            row(Role::Use, &provider, "toy", "toy"),
+            row(Role::Use, &model, "small", "big"),
+            row(Role::Option, &effort, "high", "high"),
+            row(Role::Option, &depth, "", "3"),
+        ];
+        let chosen = once(&rows).unwrap();
+
+        assert_eq!(chosen.model, "big");
+        assert_eq!(Json::Object(chosen.options.clone()), json!({"depth": 3.0}));
+        assert_eq!(chosen.said(), "big · depth=3");
+        assert!(once(&rows[..1]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn one_task_keeps_its_session_s_provider_and_gives_nothing_back() {
+        let provider = parameter("provider", "string");
+        let effort = parameter("effort", "string");
+
+        assert_eq!(
+            once(&[row(Role::Use, &provider, "toy", "openai")]),
+            Err("One task cannot change the provider: apply it to the session".into())
+        );
+        assert_eq!(
+            once(&[row(Role::Option, &effort, "high", "")]),
+            Err("Effort needs a value: one task cannot give it back".into())
         );
     }
 

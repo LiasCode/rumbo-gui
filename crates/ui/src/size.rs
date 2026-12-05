@@ -30,6 +30,11 @@ pub(crate) fn scaled(px: f32, window: &Window) -> Pixels {
     rems_from_px(px).to_pixels(window.rem_size())
 }
 
+/// The size of the words of the interface, and of those that say less: a
+/// caption under them, a shortcut beside them.
+pub const BODY: Rems = rems_from_px(13.);
+pub const CAPTION: Rems = rems_from_px(11.);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Size {
     XSmall,
@@ -43,38 +48,40 @@ impl Size {
     /// The height of a control.
     pub fn height(self) -> Rems {
         match self {
-            Size::XSmall => rems_from_px(24.),
-            Size::Small => rems_from_px(32.),
-            Size::Medium => rems_from_px(36.),
-            Size::Large => rems_from_px(40.),
+            Size::XSmall => rems_from_px(20.),
+            Size::Small => rems_from_px(24.),
+            Size::Medium => rems_from_px(28.),
+            Size::Large => rems_from_px(34.),
         }
     }
 
     /// The room between a control's edge and what it holds.
     pub fn padding_x(self) -> Rems {
         match self {
-            Size::XSmall => rems_from_px(8.),
-            Size::Small => rems_from_px(12.),
-            Size::Medium => rems_from_px(16.),
-            Size::Large => rems_from_px(20.),
+            Size::XSmall => rems_from_px(7.),
+            Size::Small => rems_from_px(10.),
+            Size::Medium => rems_from_px(12.),
+            Size::Large => rems_from_px(16.),
         }
     }
 
     /// The size of its text.
     pub fn text(self) -> Rems {
         match self {
-            Size::XSmall => rems_from_px(12.),
-            Size::Small | Size::Medium => rems_from_px(14.),
-            Size::Large => rems_from_px(16.),
+            Size::XSmall => rems_from_px(11.),
+            Size::Small => rems_from_px(12.),
+            Size::Medium => rems_from_px(13.),
+            Size::Large => rems_from_px(15.),
         }
     }
 
     /// The height of a line of its text.
     pub fn line_height(self) -> Rems {
         match self {
-            Size::XSmall => rems_from_px(16.),
-            Size::Small | Size::Medium => rems_from_px(20.),
-            Size::Large => rems_from_px(24.),
+            Size::XSmall => rems_from_px(14.),
+            Size::Small => rems_from_px(16.),
+            Size::Medium => rems_from_px(18.),
+            Size::Large => rems_from_px(20.),
         }
     }
 
@@ -83,8 +90,8 @@ impl Size {
         match self {
             Size::XSmall => rems_from_px(12.),
             Size::Small => rems_from_px(14.),
-            Size::Medium => rems_from_px(16.),
-            Size::Large => rems_from_px(18.),
+            Size::Medium => rems_from_px(15.),
+            Size::Large => rems_from_px(17.),
         }
     }
 }

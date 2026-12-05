@@ -15,7 +15,7 @@ use crate::button::ClickHandler;
 use crate::child_id;
 use crate::icon::{Icon, IconName};
 use crate::root::h_flex;
-use crate::size::Sizable as _;
+use crate::size::{BODY, Sizable as _};
 use crate::theme::ActiveTheme as _;
 
 /// One place of a breadcrumb.
@@ -95,7 +95,7 @@ impl RenderOnce for Breadcrumb {
         let mut trail = h_flex()
             .min_w_0()
             .gap_1p5()
-            .text_sm()
+            .text_size(BODY)
             .text_color(colors.muted_foreground);
 
         for (index, item) in self.items.into_iter().enumerate() {

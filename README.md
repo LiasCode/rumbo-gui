@@ -4,7 +4,7 @@ A desktop window for [rumbo](https://github.com/LiasCode/rumbo), the agent
 harness: every project and session in one place, each session as a
 conversation, and rumbo's settings, without a terminal.
 
-![The window: a toolbar with back and forward, the session shown, the commands, and the settings; a sidebar with every project and its sessions; the conversation of the session shown, with tool calls; and the composer, with the model, the context, and the tokens.](docs/window.svg)
+![The window, laid out as a window of macOS: a sidebar as tall as the window, with the window's buttons, a new session, a search, and every project and its sessions; a toolbar with back and forward, the session shown, the panels, the commands, and the settings; the conversation of the session shown, with tool calls; and the composer, with the files given, the model, the context, and the tokens.](docs/window.svg)
 
 ## How it works
 
@@ -15,9 +15,9 @@ conversation, and rumbo's settings, without a terminal.
 - **Everything is rumbo's.** Sessions, settings, and providers live in
   rumbo, and the settings show them and change them through rumbo, which
   checks a change before it keeps it. The window keeps only
-  its preferences (theme, conversation width, the sidebar, the editor, and
-  whether to say when a run ends elsewhere, and from the desktop, and the
-  projects pinned), in
+  its preferences (theme, typeface, conversation width, the sidebar, the
+  editor, whether to say when a run ends elsewhere, and from the desktop,
+  and the projects pinned), in
   `rumbo-gui/preferences.json` under `~/.config` (or `$XDG_CONFIG_HOME`).
 - **The files are yours.** rumbo keeps the conversation, not the files, so
   the Changes panel shows what Git sees changed in the project's folder,
@@ -41,11 +41,18 @@ conversation, and rumbo's settings, without a terminal.
   and settings you went to, with the arrows in the toolbar, Alt-Left and
   Alt-Right, or the mouse's back and forward buttons.
 - **Follow a run.** The model's answer as Markdown, each tool call with
-  what it changed in a file, and how long the run took; tell it something
-  while it works, or cancel it.
-- **Show the model a picture.** Ctrl-V pastes the image in the clipboard
-  into the composer, and it goes with the task, or with what you tell a
-  run; the conversation shows it where you gave it.
+  what it changed in a file, how long it has worked, and how long it took;
+  tell it something while it works, or cancel it. A run that failed, was
+  cancelled, or was cut short goes on where it stopped with Continue, and
+  the sidebar marks its session until then.
+- **Give the model files.** Ctrl-V pastes the image in the clipboard into
+  the composer; the + button, or dropping them on the composer, gives
+  files of any kind. They go with the task, or with what you tell a run,
+  by their paths, and the model reads them with its tools; the
+  conversation shows an image where you gave it, and names the rest.
+- **Choose the model.** The picker changes the model and the options the
+  session keeps; with Only for the next task, the next task alone uses
+  what you chose, and the session keeps what it has.
 - **Change your mind.** Edit a message, or ask it again, in a branch that
   starts before it; the session you were in stays as it was.
 - **Review the work.** The Changes panel shows the diff of the project's
@@ -57,6 +64,13 @@ conversation, and rumbo's settings, without a terminal.
   window tells you when one ends, and marks its session. Turn on Notify
   from the desktop in the settings, and the desktop tells you when one ends
   while you work in another window; pressing it shows the session.
+- **Set everything up without guessing.** The settings have a page for
+  the window, the session shown, rumbo, its providers, its extensions, and
+  its plugins. Every setting is a row that says what it is for and holds
+  what is in force, with its default, each value it takes, and a value of
+  your own to choose from; a change applies at once, and rumbo says why
+  when it refuses one. Providers, extensions, and plugins are added,
+  set up, and removed there, and a search finds any setting by its name.
 
 ## Install
 

@@ -261,6 +261,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Self {
         apply_theme(preferred.preferences.theme, window, cx);
+        Theme::change_typeface(preferred.preferences.typeface.typeface(), cx);
         ui::set_zoom(window, preferred.preferences.scale());
 
         // A theme that follows the desktop changes when the desktop does.
@@ -913,6 +914,12 @@ impl Shell {
         );
     }
 
+    /// Whether the sidebar shows: the settings take its place, and the
+    /// person can put it away.
+    fn sidebar_shown(&self) -> bool {
+        self.settings.is_none() && !self.preferred.preferences.sidebar_hidden
+    }
+
     /// Puts the sidebar away, or brings it back.
     fn toggle_sidebar(&mut self, _: &ToggleSidebar, window: &mut Window, cx: &mut Context<Self>) {
         let hidden = !self.preferred.preferences.sidebar_hidden;
@@ -1170,13 +1177,19 @@ impl Shell {
             return;
         }
 
-        let workspace = self.selected_workspace();
+        let around = settings::Around {
+            workspace: self.selected_workspace(),
+            rumbo: self.rumbo.clone(),
+            environment: self.environment.clone(),
+            dialogs: self.dialogs.clone(),
+            toasts: self.toasts.clone(),
+        };
         let preferences = self.preferred.preferences.clone();
         let path = self.preferred.path.clone();
         let problem = self.preferred.problem.clone();
 
         let settings =
-            cx.new(|cx| SettingsView::new(workspace, preferences, path, problem, window, cx));
+            cx.new(|cx| SettingsView::new(around, preferences, path, problem, window, cx));
         let subscription = cx.subscribe_in(
             &settings,
             window,
@@ -1324,6 +1337,10 @@ impl Shell {
     ) {
         if preferences.theme != self.preferred.preferences.theme {
             apply_theme(preferences.theme, window, cx);
+        }
+
+        if preferences.typeface != self.preferred.preferences.typeface {
+            Theme::change_typeface(preferences.typeface.typeface(), cx);
         }
 
         if preferences.zoom() != self.preferred.preferences.zoom() {
@@ -1569,18 +1586,23 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let sidebar_shown = self.settings.is_none() && !self.preferred.preferences.sidebar_hidden;
-
         let mut body = Resizable::horizontal("body");
         let scale = self.preferred.preferences.scale();
 
-        if sidebar_shown {
+        // The sidebar is as tall as the window, as a sidebar of macOS is:
+        // each column has its part of the window's bar over it.
+        if self.sidebar_shown() {
             body = body.child(
                 ResizablePanel::new("sidebar")
                     .size(px(self.sidebar_width() * scale))
                     .min(px(sidebar::MIN_WIDTH * scale))
                     .max(px(sidebar::MAX_WIDTH * scale))
-                    .child(self.render_sidebar(cx)),
+                    .child(
+                        v_flex()
+                            .size_full()
+                            .child(self.render_sidebar_bar(cx))
+                            .child(div().flex_1().min_h_0().child(self.render_sidebar(cx))),
+                    ),
             );
         }
 
@@ -1588,7 +1610,15 @@ impl Render for Shell {
             .child(
                 ResizablePanel::new("main")
                     .min(px(MAIN_MIN_WIDTH * scale))
-                    .child(self.render_main(cx)),
+                    .child(
+                        v_flex().size_full().child(self.render_toolbar(cx)).child(
+                            div()
+                                .flex_1()
+                                .min_h_0()
+                                .w_full()
+                                .child(self.render_main(cx)),
+                        ),
+                    ),
             )
             .on_resize(cx.listener(|this, size: &PanelSize, _, cx| this.resize_sidebar(size, cx)));
 
@@ -1630,7 +1660,6 @@ impl Render for Shell {
                 .on_action(cx.listener(|this, _: &Jump9, window, cx| this.jump(9, window, cx)))
                 .flex()
                 .flex_col()
-                .child(self.render_toolbar(cx))
                 .child(div().flex_1().min_h_0().w_full().child(body))
                 .child(DialogLayer::new(&self.dialogs))
                 .child(Toaster::new(&self.toasts)),
@@ -1714,7 +1743,7 @@ pub fn open_with_editor(
 
     let Some((program, args)) = editor::command(chosen, path.as_deref(), target) else {
         say(
-            "No editor was found. Choose the command that opens one in Settings, General.".into(),
+            "No editor was found. Choose the command that opens one in Settings, Window.".into(),
             cx,
         );
         return;

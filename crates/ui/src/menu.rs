@@ -9,7 +9,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle,
+    AnyElement, App, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement as _, Pixels,
     Point, Rems, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     actions, anchored, deferred, div, point, prelude::FluentBuilder as _, px,
@@ -21,7 +21,7 @@ use crate::overlay::{self, Dismiss};
 use crate::popover::{Placement, PopoverTrigger};
 use crate::root::{h_flex, v_flex};
 use crate::roving::{self, Step};
-use crate::size::{Sizable as _, rems_from_px};
+use crate::size::{BODY, CAPTION, Sizable as _, rems_from_px};
 use crate::theme::ActiveTheme as _;
 
 actions!(
@@ -34,7 +34,7 @@ const CONTEXT: &str = "Menu";
 const CONTEXT_MENU_CONTEXT: &str = "ContextMenu";
 
 /// How tall an item is.
-const ITEM: Rems = rems_from_px(32.);
+const ITEM: Rems = rems_from_px(24.);
 
 pub(crate) fn bind_keys(cx: &mut App) {
     let menu = Some(CONTEXT);
@@ -287,8 +287,9 @@ fn surface(
 
             MenuItem::Label(text) => div()
                 .px_2()
-                .py_1p5()
-                .text_xs()
+                .py_1()
+                .text_size(CAPTION)
+                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(colors.muted_foreground)
                 .child(text)
                 .into_any_element(),
@@ -313,16 +314,24 @@ fn surface(
                 let hovering = state.clone();
                 let pressed = choose.clone();
 
+                // The item the pointer or the keys are on is filled with
+                // the accent, and all it holds is drawn on it.
+                let lit = marked == Some(index);
+                let (color, quiet) = match lit {
+                    true => (colors.primary_foreground, colors.primary_foreground),
+                    false => (color, colors.muted_foreground),
+                };
+
                 h_flex()
                     .id(child_id(id, format!("item-{index}")))
                     .debug_selector(|| format!("menu-item-{index}"))
                     .h(ITEM)
                     .px_2()
                     .gap_2()
-                    .rounded(radius)
-                    .text_sm()
+                    .rounded(radius - rems_from_px(1.))
+                    .text_size(BODY)
                     .text_color(color)
-                    .when(marked == Some(index), |line| line.bg(colors.accent))
+                    .when(lit, |line| line.bg(colors.primary))
                     .when(gutter, |line| {
                         line.child(
                             div()
@@ -333,8 +342,8 @@ fn surface(
                                 .justify_center()
                                 .when_some(mark, |slot, mark| {
                                     slot.child(Icon::new(mark).small().color(match danger {
-                                        true => colors.danger,
-                                        false => colors.muted_foreground,
+                                        true => color,
+                                        false => quiet,
                                     }))
                                 }),
                         )
@@ -345,8 +354,8 @@ fn surface(
                             div()
                                 .flex_none()
                                 .pl_4()
-                                .text_xs()
-                                .text_color(colors.muted_foreground)
+                                .text_size(BODY)
+                                .text_color(quiet)
                                 .child(keys),
                         )
                     })

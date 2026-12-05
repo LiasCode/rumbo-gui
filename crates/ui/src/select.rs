@@ -17,7 +17,7 @@ use crate::input::Input;
 use crate::overlay::{self, Dismiss};
 use crate::root::{h_flex, v_flex};
 use crate::scroll::Scrollbar;
-use crate::size::{self, Sizable, Size, rems_from_px};
+use crate::size::{self, BODY, CAPTION, Sizable, Size, rems_from_px};
 use crate::text::{InputEvent, InputState};
 use crate::theme::ActiveTheme as _;
 
@@ -394,7 +394,8 @@ impl RenderOnce for Select {
             .rounded(theme.radius)
             .border_1()
             .border_color(colors.input)
-            .bg(colors.background)
+            .bg(colors.popover)
+            .shadow(theme.control_shadow())
             .text_size(size.text())
             .child(
                 h_flex()
@@ -420,10 +421,22 @@ impl RenderOnce for Select {
                         )
                     }),
             )
+            // The mark of a list that opens: both ways, on the accent.
             .child(
-                Icon::new(IconName::ChevronDown)
-                    .with_size(size)
-                    .color(colors.muted_foreground),
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .mr(-padding / 2.)
+                    .size(size.line_height())
+                    .rounded(rems_from_px(4.))
+                    .bg(colors.primary)
+                    .child(
+                        Icon::new(IconName::ChevronsUpDown)
+                            .size(size.line_height() - rems_from_px(4.))
+                            .color(colors.primary_foreground),
+                    ),
             );
 
         if state.disabled {
@@ -467,17 +480,23 @@ impl RenderOnce for Select {
             let item = &state.items[*index];
             let lit = row == highlighted;
 
+            // What the row says less loudly, on the accent while it is lit.
+            let quiet = match lit {
+                true => colors.primary_foreground,
+                false => muted,
+            };
+
             h_flex()
                 .id(("select-item", row))
                 .w_full()
                 .px_2()
-                .py_1p5()
+                .py_1()
                 .gap_2()
-                .rounded_sm()
+                .rounded(theme.radius - rems_from_px(1.))
                 .cursor_pointer()
-                .text_sm()
+                .text_size(BODY)
                 .when(lit, |row| {
-                    row.bg(colors.accent).text_color(colors.accent_foreground)
+                    row.bg(colors.primary).text_color(colors.primary_foreground)
                 })
                 .on_mouse_move(window.listener_for(&self.state, move |state, _, _, cx| {
                     if state.highlighted != row {
@@ -499,14 +518,17 @@ impl RenderOnce for Select {
                             column.child(
                                 div()
                                     .truncate()
-                                    .text_xs()
-                                    .text_color(muted)
+                                    .text_size(CAPTION)
+                                    .text_color(quiet)
                                     .child(item.description.clone()),
                             )
                         }),
                 )
                 .when(selected == Some(*index), |row| {
-                    row.child(Icon::new(IconName::Check).small())
+                    row.child(Icon::new(IconName::Check).small().color(match lit {
+                        true => colors.primary_foreground,
+                        false => colors.primary,
+                    }))
                 })
         });
 
@@ -521,8 +543,8 @@ impl RenderOnce for Select {
                 list.child(
                     div()
                         .px_2()
-                        .py_1p5()
-                        .text_sm()
+                        .py_1()
+                        .text_size(BODY)
                         .text_color(muted)
                         .child("Nothing matches"),
                 )

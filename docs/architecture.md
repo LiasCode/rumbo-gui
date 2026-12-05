@@ -5,8 +5,8 @@ sessions, the tools, the loop, and everything that is recorded. A host is
 one session, so the window starts one for each session it opens, and asks
 rumbo's command line for the sessions there are; it sends the hosts what
 the person asks, and draws what they report. The only thing it keeps itself is the person's preferences for
-the window, such as the theme, the sidebar, the size it is drawn at, and
-the editor; it keeps no state it would need to restore, since the host
+the window, such as the theme, the typeface, the sidebar, the size it is
+drawn at, and the editor; it keeps no state it would need to restore, since the host
 records everything as it happens. Besides the hosts, it reads two things
 itself: what Git says of a project's changes and the history of its
 branches, and the images a reply names; an image of the web it fetches
@@ -20,7 +20,7 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
 ## Parts
 
 ```
- main ── config, preferences ── shell ─────────────── settings, catalog, navigation (pure; tested)
+ main ── config, preferences ── shell ─────────────── settings, catalog, navigation, changes (pure; tested)
                                  │  │  one workspace per project, with a host per session open
                                  │  └───────────────── workspace ── conversation, usage, history,
                                  │ starts or attaches   │             commands, choices, outline, order (pure; tested)
@@ -36,12 +36,15 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
 - **preferences** (`src/preferences.rs`) are what the person prefers of the
   window, read once at startup from a file of the window's own and written
   when one changes. Everything else is rumbo's to keep.
-- **shell** (`src/shell/`) is the window's root view: the toolbar along the
-  top, which is also the title bar and the only bar over the work, with
-  where the window is, the session's panels and menu, the commands, and the
-  settings; the projects open in the window, each
-  with its sessions, in the sidebar; and the work of the project shown, or
-  the settings in its place. Each project has a workspace of its own, and
+- **shell** (`src/shell/`) is the window's root view, laid out as a window
+  of macOS is: a sidebar as tall as the window, with the projects open in
+  the window, each with its sessions; and beside it the work of the project
+  shown, or the settings in its place. The window's bar is its title bar
+  too, in two parts, one over each column: over the sidebar, the window's
+  buttons, what puts the sidebar away, and what opens a project and starts
+  a session; over the work, the toolbar, with where the window is, the
+  session's panels and menu, the commands, and the settings. With the
+  sidebar put away, the toolbar is the whole bar. Each project has a workspace of its own, and
   the host of the session it opens with, started in the background when
   the project is opened; its runs go on while another project is shown.
   The shell says why that host did not start, and starts it again when
@@ -88,13 +91,35 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
   Its New Session starts one in the person's home folder, whatever project
   is shown. It can be dragged wider and put away; the window keeps both,
   and the pins.
-- **settings** (`src/shell/settings.rs`) show the window's preferences and
-  keys, and rumbo's configuration. rumbo keeps it the same for every
-  project, so it is asked of the host of the project shown: what is set and
-  what applies, each value with where it comes from, with `config`, and what
-  each provider has, with `provider-show`; what the host says is shown as it
-  says it. A change goes through the form of `system-set` or `provider-set`,
-  as `name=value`, and rumbo checks it before it keeps it.
+- **settings** (`src/shell/settings.rs` and `src/shell/settings/`) set up
+  the window, the session shown, rumbo, its providers, its extensions, and
+  its plugins, a page each, and list the keys. Nothing is left for the
+  person to guess: each setting of rumbo's, of the session, of a provider,
+  and of an extension is a row built from what the host's `-values`
+  function lists (**changes**), with what it is for, the value in force,
+  and a control that always holds something to choose: its default, every
+  value it takes, and a value typed, since a list need not hold them all.
+  A change goes through the matching `-set` function at once, and rumbo
+  checks it before it keeps it and says why when it does not. rumbo keeps
+  its configuration the same for every project, so it is asked of the host
+  of the project shown. The providers and the extensions are the same page
+  twice, since the host has the same functions for both under the names of
+  each: a card for each program, which opens to its settings, what it
+  offers to do, and what rumbo reports of it, and a card that adds one,
+  starting from how another starts. What the host says in words, as
+  `config`, `provider-show`, and `extension-show` do, is shown as it says
+  it. The plugins come from **plugins**, and the window's own preferences
+  are chosen there too, each with every choice in view.
+- **changes** (`src/changes.rs`) makes settings of what a `-values`
+  function lists: the changes of one name are one setting, with the values
+  it takes. It is the one place that reads rumbo's words for meaning: the
+  mark rumbo puts before the value in force, and the change that gives a
+  setting back, which rumbo lists once a value is chosen. A host that says
+  it another way leaves a setting with all its values and none marked.
+- **plugins** (`src/plugins.rs`) asks rumbo's command line for what no host
+  says of its plugins: `rumbo plugin list` and `show`, and `add`, `update`,
+  and `rm`, through the same runner as **sessions**, on a background
+  thread.
 - **host** (`src/host.rs`) starts `rumbo serve` in the folder and keeps what
   it writes to stderr, which is where rumbo explains a failure to start; or
   takes the pipes rumbo gives a registered front end on file descriptors 3
@@ -141,14 +166,21 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
   failed, and the workspace offers to start it again when it is the one
   shown; the window ends with the rumbo that started it. The
   composer starts with what the host recalls of the project's sessions,
-  and keeps the images pasted into it, which go with what is sent next;
-  **picture** (`src/picture.rs`) saves each in a file of the window's, gives
-  a run its path, and reads back the images a history names by theirs, so
-  the conversation shows them; a file given that is no image, as one the
-  terminal UI gave, is named. The
+  and keeps the files given in it, which go with what is sent next by
+  their paths: images pasted into it, and files of any kind chosen or
+  dropped on it. **picture** (`src/picture.rs`) saves a pasted image in a
+  file of the window's, gives a run its path, and reads back the images a
+  history names by theirs, so the conversation shows them; a file given
+  that is no image is named after the message it came with. The
   model and the options belong to the session, which keeps them: the picker
   changes them with the host's `use` and `session-set`, and every run
-  gets what its session has. The workspace follows the function of a
+  gets what its session has. Chosen for the next task alone, a model and
+  option values go in that task's `run` instead, and the session is left
+  as it is. A run that stopped before it finished, failed, cancelled, or
+  cut short, is continued where it stopped with a `run` that resumes, from
+  the note of how it stopped, the session's menu, or the commands; the
+  sidebar marks a session whose last run stopped. While a run works, the
+  composer says for how long. The workspace follows the function of a
   provider or of an extension it called, showing what it says and
   answering the questions asked for it, and answers what a tool of one of
   its runs asks, until that run ends; it refuses any other question
@@ -206,7 +238,7 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
 - **export** (`src/export.rs`) writes a session's conversation as Markdown
   from what the window shows, and **editor** (`src/editor.rs`) says which
   editor opens a project's folder: the person's choice, or one found on
-  the PATH the hosts get.
+  the PATH the hosts get, and which there are to choose from.
 - **form** (`src/workspace/form.rs`) is a form built from the parameters a
   function describes, or from what the picker changes. A parameter whose
   values a function lists shows them in a list, asked for with what was
@@ -236,9 +268,15 @@ rems, written as the pixels they are at the default size
 (`crates/ui/src/size.rs`), so everything grows and shrinks with the rem size
 a window sets, as a page does when a browser zooms; only what follows the
 pointer or is a hairline, such as a scrollbar or a border, stays in pixels.
+They look as the controls of macOS do: its window and control grays, its
+blue accent for what is chosen and what the keyboard is on, its compact
+sizes, a segmented control for a few choices, a list's choice filled with
+the accent, and the three lights for a window's buttons where the desktop
+leaves them to the window (`crates/ui/src/theme.rs`, `size.rs`).
 A theme in GPUI's globals gives them their colors, light or dark, and their
-typeface: Montserrat or Shantell Sans, which `crates/ui` bundles and gives
-GPUI at startup, or the desktop's. Every field's edits go through one buffer
+typeface: Inter, the open typeface nearest to the one macOS draws in,
+Montserrat, or Shantell Sans, which `crates/ui` bundles and gives GPUI at
+startup, or the desktop's. Every field's edits go through one buffer
 (`crates/ui/src/text/edit.rs`), which a state entity wraps for the keys, the
 pointer, and the platform's input methods. Enter in a field of one line goes
 on to what holds it, so that a select's list chooses and a dialog answers.
@@ -266,7 +304,9 @@ reply's code, off the UI thread. Whatever the pointer drags (a scrollbar's
 thumb, a slider's, the divider between panels, the edge of a table's column)
 goes through one press that follows the pointer until the button comes up
 (`crates/ui/src/drag.rs`). A window that draws its own title bar draws its
-frame too, in a `WindowFrame`, where the desktop leaves the frame to it.
+frame too, in a `WindowFrame`, where the desktop leaves the frame to it. A
+title bar can be in parts, each over a column of the window; the part at
+the window's start has the window's buttons.
 `crates/overview` shows each component on a page of its own, which is where
 one is looked at before a view uses it.
 

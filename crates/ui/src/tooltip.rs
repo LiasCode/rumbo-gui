@@ -8,6 +8,7 @@ use gpui::{
 };
 
 use crate::root::h_flex;
+use crate::size::{CAPTION, rems_from_px};
 use crate::theme::ActiveTheme as _;
 
 pub struct Tooltip {
@@ -53,15 +54,15 @@ impl Render for Tooltip {
                 .max_w_80()
                 .gap_3()
                 .px_2()
-                .py_0p5()
+                .py_1()
                 .rounded(theme.radius)
                 .border_1()
                 .border_color(theme.colors.border)
                 .bg(theme.colors.popover)
                 .text_color(theme.colors.popover_foreground)
                 .font_family(theme.font_family())
-                .text_sm()
-                .shadow_md()
+                .text_size(rems_from_px(12.))
+                .shadow(theme.floating_shadow_small())
                 // Words wider than it can be wrap inside it.
                 .child(div().min_w_0().child(self.text.clone()))
                 .when_some(self.keys.clone(), |row, keys| {
@@ -72,7 +73,7 @@ impl Render for Tooltip {
                             .rounded_sm()
                             .border_1()
                             .border_color(theme.colors.border)
-                            .text_xs()
+                            .text_size(CAPTION)
                             .text_color(theme.colors.muted_foreground)
                             .child(keys),
                     )

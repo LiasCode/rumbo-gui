@@ -63,6 +63,15 @@ struct Paint {
 }
 
 impl ButtonVariant {
+    /// Whether the button stands off its ground with a shadow, as a push
+    /// button of macOS does; a quiet one lies flat.
+    fn raised(self) -> bool {
+        matches!(
+            self,
+            ButtonVariant::Primary | ButtonVariant::Outline | ButtonVariant::Danger
+        )
+    }
+
     fn paint(self, colors: &ThemeColors, selected: bool) -> Paint {
         let paint = match self {
             ButtonVariant::Primary => Paint {
@@ -80,7 +89,7 @@ impl ButtonVariant {
                 border: None,
             },
             ButtonVariant::Outline => Paint {
-                background: Some(colors.background),
+                background: Some(colors.popover),
                 hover: Some(colors.accent),
                 active: Some(colors.secondary_hover),
                 text: colors.foreground,
@@ -304,6 +313,10 @@ impl RenderOnce for Button {
             .when_some(paint.border, |face, border| {
                 face.border_1().border_color(border)
             })
+            // A button with a ground of its own stands a little off it.
+            .when(self.variant.raised(), |face| {
+                face.shadow(theme.control_shadow())
+            })
             .when(!self.disabled && !pressed, |face| {
                 face.when_some(paint.hover, |face, hover| {
                     face.group_hover(GROUP, move |style| style.bg(hover))
@@ -352,7 +365,7 @@ impl RenderOnce for Button {
             .justify_center()
             .gap(match size {
                 Size::XSmall => rems_from_px(4.),
-                _ => rems_from_px(8.),
+                _ => rems_from_px(6.),
             })
             // One line of words keeps it at its size's height, which more
             // grow. The room above and below them is what a line leaves
@@ -367,7 +380,7 @@ impl RenderOnce for Button {
                 false => button.px(size.padding_x()).py(rems_from_px(match size {
                     Size::XSmall => 1.,
                     Size::Small => 3.,
-                    Size::Medium => 5.,
+                    Size::Medium => 4.,
                     Size::Large => 6.,
                 })),
             })

@@ -161,8 +161,8 @@ impl RenderOnce for RadioGroup {
         let current = selected.or_else(|| roving::moved(None, &enabled, Step::First));
 
         let (side, dot) = match size {
-            Size::XSmall | Size::Small => (rems_from_px(14.), rems_from_px(6.)),
-            Size::Medium | Size::Large => (rems_from_px(16.), rems_from_px(8.)),
+            Size::XSmall | Size::Small => (rems_from_px(14.), rems_from_px(5.)),
+            Size::Medium | Size::Large => (rems_from_px(16.), rems_from_px(6.)),
         };
 
         // Its middle lines up with the label's first line.
@@ -183,12 +183,12 @@ impl RenderOnce for RadioGroup {
                 .size(side)
                 .rounded_full()
                 .border_1()
-                .bg(colors.background)
                 .map(|mark| match chosen {
                     true => mark
+                        .bg(colors.primary)
                         .border_color(colors.primary)
-                        .child(div().size(dot).rounded_full().bg(colors.primary)),
-                    false => mark.border_color(colors.input),
+                        .child(div().size(dot).rounded_full().bg(colors.primary_foreground)),
+                    false => mark.bg(colors.background).border_color(colors.input),
                 })
                 .when(!open, |mark| mark.opacity(0.5))
                 .when(ringed && current == Some(index), |mark| {

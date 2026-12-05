@@ -18,7 +18,8 @@ must not do. Both live in the rumbo repository.
   order it was sent. Do not split answers from events.
 - **Logic out of views.** What the window shows is built from events in
   plain modules that are tested without GPUI (`conversation`, `usage`,
-  `history`, `commands`, `choices`, `navigation`, `outline`, `order`). A
+  `history`, `commands`, `choices`, `changes`, `navigation`, `outline`,
+  `order`). A
   view draws them and sends requests; a form says which lists it needs,
   and the workspace asks for them.
 - **Nothing opens a file before `--attached` takes descriptors 3 and 4.**
@@ -27,14 +28,23 @@ must not do. Both live in the rumbo repository.
   calls the host's `rename`; the session's menu and the person's messages
   `rename`, `branch`, and `compact`; the details panel `status` and
   `skills`; the picker `use` and `session-set`; and the settings `config`,
-  `system-set`, and the functions of the providers; their names are in
-  `protocol.rs`. Each is
+  `use`, the `-values` and `-set` functions of the system, the session,
+  the providers, and the extensions, and the functions that list, show,
+  add, and remove the providers and the extensions; their names are in
+  `protocol.rs`. The settings also know one system setting by name,
+  `default_provider`, which a provider's card changes, and only when
+  `system-values` lists it. Each is
   offered only when `initialize` lists it, and called with the parameters
   it describes there. What it answers is shown as the host says it, never
   read for meaning: the details panel lays out what `status` and `skills`
   say by its shape alone, with `outline.rs` (headings, `label: value`
   lines, and lines set in under another), and keeps every word, so other
-  words still show as words. Every command comes from the descriptions the host,
+  words still show as words. One place reads rumbo's words, `changes.rs`
+  alone: of what a `-values` function lists, the mark rumbo puts before
+  the value in force (`in force`, or `in force: value`) and the change
+  that gives a setting back (`name=`), so a row of the settings shows
+  what is set. A host that says it another way leaves a setting with all
+  its values and none marked, and nothing else is read so. Every command comes from the descriptions the host,
   the provider, and the extensions give (`describe`), each extension's in
   a section of its own, and a parameter's values from the function it names;
   a function marked `lists` is there for those values, and is no command.
@@ -48,7 +58,10 @@ must not do. Both live in the rumbo repository.
   shown last, and closes all of them with the project. What no host says,
   the sessions there are and deleting one, is asked of rumbo's command
   line, `rumbo sessions -json` and `rumbo sessions rm`, in
-  `src/sessions.rs` alone. Nothing reads rumbo's files. What the hosts
+  `src/sessions.rs`, and so are its plugins, with `rumbo plugin list`,
+  `show`, `add`, `update`, and `rm`, in `src/plugins.rs`, through the
+  runner of `src/sessions.rs`; nothing else runs rumbo's command line.
+  Nothing reads rumbo's files. What the hosts
   cost is what each says of its own processes (`processes`), counted in
   `src/rumbos.rs`, never read from the system by the window. The ids of the
   requests of every host come from one counter, so one names its request
@@ -173,8 +186,17 @@ exported, the project opened in the editor, the notification of a run that
 ends in a session not shown and the mark it leaves, the desktop's
 notification of one that ends while the window is in the background, with
 it turned on and off, and one pressed to show its session, a system setting
-changed and a provider's details, the window started with
-no project, the window started by `rumbo -f gui`, and closing the window,
+chosen from its list, one typed, one rumbo refuses, which says why and
+leaves the row as it was, and one given back to its default, a provider
+opened with its model chosen from the list, a field set by its name, what
+rumbo reports of it, made the default, and used in the session shown, one
+added from how another starts and removed, the session's options changed,
+an extension added, set, what it offers run, and removed, a plugin added
+(rumbo's `examples/plugin`), one rumbo refuses, its details, and removed,
+the window's size and editor chosen from their lists, a command typed for
+the editor, and the defaults restored, a setting found by the search, the
+settings with no project open, which offer to open one, the window started
+with no project, the window started by `rumbo -f gui`, and closing the window,
 which must leave no `rumbo serve` behind.
 
 Run it against rumbo with a provider that needs no model, such as rumbo's

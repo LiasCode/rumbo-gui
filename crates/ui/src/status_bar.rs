@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use crate::root::h_flex;
-use crate::size::rems_from_px;
+use crate::size::{CAPTION, rems_from_px};
 use crate::theme::ActiveTheme as _;
 
 #[derive(IntoElement, Default)]
@@ -49,14 +49,14 @@ impl RenderOnce for StatusBar {
         let mut bar = h_flex()
             .flex_none()
             .w_full()
-            .h(rems_from_px(28.))
+            .h(rems_from_px(24.))
             .px_2()
             .gap_2()
             .justify_between()
             .border_t_1()
             .border_color(colors.border)
             .bg(colors.background)
-            .text_xs()
+            .text_size(CAPTION)
             .text_color(colors.muted_foreground)
             .whitespace_nowrap()
             .child(part().children(self.start))

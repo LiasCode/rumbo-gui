@@ -20,6 +20,7 @@ use super::form::Field;
 use super::{Feedback, Workspace, WorkspaceEvent};
 use crate::commands::{self, Command};
 use crate::conversation::Source;
+use crate::protocol::Function;
 
 /// One row of the palette.
 #[derive(Clone)]
@@ -30,6 +31,8 @@ enum Entry {
     Picker,
     /// Actions of the workspace.
     NewSession,
+    Attach,
+    Resume,
     Changes,
     Files,
     Details,
@@ -60,6 +63,7 @@ impl Workspace {
         let mut labels = vec!["Window".to_string()];
         let mut sections = vec![vec![
             Entry::NewSession,
+            Entry::Attach,
             Entry::Picker,
             Entry::Changes,
             Entry::Files,
@@ -71,6 +75,11 @@ impl Workspace {
             Entry::Rumbos,
             Entry::CloseProject,
         ]];
+
+        // A run that stopped can go on, which comes first while it can.
+        if self.can_resume() {
+            sections[0].insert(0, Entry::Resume);
+        }
 
         let sessions: Vec<Entry> = self
             .listed
@@ -180,11 +189,62 @@ impl Workspace {
         });
     }
 
+    /// The provider the session shown uses, as the host said last.
+    pub fn provider_name(&self) -> String {
+        self.provider().to_string()
+    }
+
+    /// What a program of the session shown offers to do, as commands: the
+    /// session's provider, or the extension named.
+    pub fn offered_by(&self, extension: Option<&str>) -> Vec<Function> {
+        let functions = match extension {
+            None => self.provider_functions().unwrap_or_default(),
+            Some(name) => self
+                .extensions()
+                .iter()
+                .find(|offer| offer.name == name)
+                .map(|offer| offer.functions.clone())
+                .unwrap_or_default(),
+        };
+
+        commands::offered(&functions).cloned().collect()
+    }
+
+    /// Does what a program offers, for the settings: a function of the
+    /// session's provider, or of the extension named, asking for its
+    /// parameters or its confirmation first. Its answer shows in a
+    /// notification, since the conversation is not in view there.
+    pub fn run_offered(
+        &mut self,
+        extension: Option<String>,
+        function: Function,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let command = Command {
+            source: match extension {
+                Some(name) => Source::Extension(name),
+                None => Source::Provider,
+            },
+            function,
+        };
+
+        self.go_on_with(command, Feedback::Toast, window, cx);
+    }
+
     /// Goes on with the command the person chose: asks for its parameters,
     /// or its confirmation, or calls it.
     fn chose(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let feedback = Feedback::Conversation;
+        self.go_on_with(command, Feedback::Conversation, window, cx);
+    }
 
+    fn go_on_with(
+        &mut self,
+        command: Command,
+        feedback: Feedback,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !command.function.params.is_empty() {
             self.ask_parameters(command, Vec::new(), feedback, window, cx);
         } else {
@@ -320,10 +380,22 @@ impl Workspace {
                     let command = command.clone();
                     let params = params.clone();
                     let workspace = workspace.clone();
+                    let given = commands::given(params.as_ref());
 
                     dialog
                         .title(command.function.name.clone())
-                        .child(command.function.confirm.clone())
+                        .child(
+                            v_flex()
+                                .gap_2()
+                                .when(!given.is_empty(), |column| {
+                                    column.child(
+                                        div()
+                                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                                            .child(given.join(", ")),
+                                    )
+                                })
+                                .child(command.function.confirm.clone()),
+                        )
                         .danger()
                         .on_ok(
                             commands::capitalized(&command.function.name),
@@ -359,6 +431,8 @@ fn chose_entry(
         Some(Entry::Function(command)) => this.chose(command, window, cx),
         Some(Entry::Picker) => this.open_picker(cx),
         Some(Entry::NewSession) => this.new_session(window, cx),
+        Some(Entry::Attach) => this.attach(window, cx),
+        Some(Entry::Resume) => this.resume(window, cx),
         Some(Entry::Changes) => this.toggle_panel(super::Panel::Changes, window, cx),
         Some(Entry::Files) => this.toggle_panel(super::Panel::Files, window, cx),
         Some(Entry::Details) => this.toggle_panel(super::Panel::Details, window, cx),
@@ -390,6 +464,17 @@ fn item(entry: &Entry) -> CommandItem {
         Entry::NewSession => (
             "New Session".into(),
             "Start the next task in a new session (Ctrl-N)".into(),
+        ),
+
+        Entry::Attach => (
+            "Give Files…".into(),
+            "Give files of any kind with what you send next; they can be dropped on the composer too"
+                .into(),
+        ),
+
+        Entry::Resume => (
+            "Continue Run".into(),
+            "Continue the session's last run where it stopped".into(),
         ),
 
         Entry::Changes => (

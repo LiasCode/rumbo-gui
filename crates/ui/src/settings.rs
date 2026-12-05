@@ -12,13 +12,13 @@ use gpui::{
     prelude::FluentBuilder as _,
 };
 
-use crate::button::Button;
+use crate::button::{Button, ButtonVariant};
 use crate::child_id;
 use crate::icon::{Icon, IconName};
 use crate::input::Input;
 use crate::root::{h_flex, v_flex};
 use crate::scroll::Scrollbar;
-use crate::size::{Sizable as _, rems_from_px};
+use crate::size::{BODY, Sizable as _, rems_from_px};
 use crate::text::{InputEvent, InputState};
 use crate::theme::ActiveTheme as _;
 
@@ -237,11 +237,14 @@ impl RenderOnce for Settings {
             .map(|(index, page)| {
                 let choosing = state.clone();
 
+                // The page shown is filled with the accent, as the one
+                // chosen in a source list of settings is.
                 Button::new(child_id(&self.id, format!("page-{index}")))
-                    .ghost()
-                    .small()
+                    .variant(match shown == Some(index) {
+                        true => ButtonVariant::Primary,
+                        false => ButtonVariant::Ghost,
+                    })
                     .label(page.title.clone())
-                    .selected(shown == Some(index))
                     .w_full()
                     .justify_start()
                     .on_click(move |_, _, cx| {
@@ -259,9 +262,10 @@ impl RenderOnce for Settings {
             .w(rems_from_px(220.))
             .h_full()
             .p_3()
-            .gap_1()
+            .gap_px()
             .border_r_1()
             .border_color(colors.border)
+            .bg(colors.sidebar)
             .child(
                 div().pb_2().child(
                     Input::new(&search)
@@ -278,7 +282,7 @@ impl RenderOnce for Settings {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_sm()
+                .text_size(BODY)
                 .text_color(colors.muted_foreground)
                 .child("No settings match")
                 .into_any_element(),
@@ -301,8 +305,8 @@ impl RenderOnce for Settings {
                             .enumerate()
                             .map(|(index, (item, _))| {
                                 div()
-                                    .px_4()
-                                    .py_3()
+                                    .px_3()
+                                    .py_2p5()
                                     .when(index > 0, |item| {
                                         item.border_t_1().border_color(colors.border)
                                     })
@@ -314,7 +318,7 @@ impl RenderOnce for Settings {
                             .when_some(group.title, |column, title| {
                                 column.child(
                                     div()
-                                        .text_sm()
+                                        .text_size(BODY)
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .child(title),
                                 )
@@ -332,7 +336,7 @@ impl RenderOnce for Settings {
                                     .rounded(radius_lg)
                                     .border_1()
                                     .border_color(colors.border)
-                                    .bg(colors.background)
+                                    .bg(colors.muted)
                                     .children(items),
                             )
                     });

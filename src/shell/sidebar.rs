@@ -17,7 +17,7 @@ use gpui::{
 };
 use ui::{
     ActiveTheme as _, Button, Icon, IconName, Input, MenuItem, Sidebar, SidebarGroup, SidebarItem,
-    Sizable as _, Spinner, h_flex, rems_from_px, v_flex,
+    Sizable as _, Spinner, h_flex, rems_from_px,
 };
 
 use super::{Opening, Project, Shell, State, folder_name};
@@ -151,53 +151,50 @@ impl Shell {
             .unwrap_or(DEFAULT_WIDTH)
     }
 
-    pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// What starts work, at the end of the sidebar's part of the window's
+    /// bar: opening a project, and a new session.
+    pub(super) fn render_sidebar_actions(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let opens_projects = self.opens_projects();
-        let query = self.search.read(cx).value().to_string();
-        let projects = self.project_rows(&query, cx);
+        let attached =
+            "This window belongs to the rumbo that started it, which works in one project";
 
         let new_session = Button::new("sidebar-new-session")
-            .outline()
-            .small()
-            .flex_1()
+            .ghost()
             .icon(IconName::SquarePen)
-            .label("New Session")
             .disabled(!opens_projects)
             .tooltip(if opens_projects {
                 "Start a new session in your home folder"
             } else {
-                "This window belongs to the rumbo that started it, which works in one project"
+                attached
             })
             .on_click(cx.listener(|this, _, window, cx| this.new_session_in_home(window, cx)));
 
         let open_project = Button::new("open-project")
-            .outline()
-            .small()
+            .ghost()
             .icon(IconName::FolderOpen)
             .disabled(!opens_projects)
             .tooltip(if opens_projects {
                 "Open Project… (Ctrl-O)"
             } else {
-                "This window belongs to the rumbo that started it, which works in one project"
+                attached
             })
             .on_click(cx.listener(|this, _, window, cx| this.choose_folder(window, cx)));
 
-        let header = v_flex()
-            .w_full()
-            .gap_2()
-            .child(
-                Input::new(&self.search)
-                    .small()
-                    .cleanable(true)
-                    .prefix(Icon::new(IconName::Search).xsmall()),
-            )
-            .child(
-                h_flex()
-                    .w_full()
-                    .gap_2()
-                    .child(new_session)
-                    .child(open_project),
-            );
+        h_flex().gap_0p5().child(open_project).child(new_session)
+    }
+
+    pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let query = self.search.read(cx).value().to_string();
+        let projects = self.project_rows(&query, cx);
+        let colors = cx.theme().colors;
+
+        // A search field of a source list: filled, with no edge of its own.
+        let header = Input::new(&self.search)
+            .small()
+            .cleanable(true)
+            .prefix(Icon::new(IconName::Search).xsmall())
+            .bg(colors.sidebar_accent.opacity(0.7))
+            .border_color(gpui::transparent_black());
 
         // The divider beside it draws the line between it and the work.
         let mut sidebar = Sidebar::new("projects")
@@ -546,6 +543,13 @@ impl Shell {
                 row = row.suffix(Spinner::new().xsmall());
             } else if workspace.has_unseen(&session_id) {
                 row = row.suffix(div().size(rems_from_px(7.)).rounded_full().bg(mark));
+            } else if crate::sessions::stopped(session) {
+                // Its last run stopped before it finished, and can go on.
+                row = row.suffix(
+                    Icon::new(IconName::TriangleAlert)
+                        .xsmall()
+                        .color(cx.theme().colors.warning),
+                );
             }
 
             let said = session.description.clone();

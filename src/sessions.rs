@@ -26,6 +26,20 @@ pub struct Listed {
     /// Whether a rumbo process holds it now.
     pub in_use: bool,
     pub turns: u64,
+    /// The session it is a branch of, when it is one.
+    pub parent: String,
+}
+
+/// The states of a session whose last run stopped before it finished its
+/// task, which can be continued.
+const STOPPED: [&str; 3] = ["failed", "cancelled", "interrupted"];
+
+/// Whether a session's last run stopped before it finished, from the row
+/// `Listed::value` made of it, which starts with its state.
+pub fn stopped(row: &Value) -> bool {
+    STOPPED
+        .iter()
+        .any(|state| row.description.split(',').next() == Some(state))
 }
 
 impl Listed {
@@ -40,6 +54,10 @@ impl Listed {
         let standing = match self.in_use {
             true => format!("{}, {turns}, held by a rumbo", self.state),
             false => format!("{}, {turns}", self.state),
+        };
+        let standing = match self.parent.is_empty() {
+            true => standing,
+            false => format!("{standing}, a branch of {}", self.parent),
         };
 
         Value {
@@ -65,7 +83,7 @@ pub fn list(
         flags.push("-all");
     }
 
-    let printed = run(rumbo, dir, &flags, environment)?;
+    let printed = run(rumbo, dir, "sessions", &flags, environment)?;
 
     read(&printed)
 }
@@ -77,19 +95,21 @@ pub fn remove(
     session: &str,
     environment: &Environment,
 ) -> Result<(), String> {
-    run(rumbo, dir, &["rm", session], environment).map(|_| ())
+    run(rumbo, dir, "sessions", &["rm", session], environment).map(|_| ())
 }
 
-/// Runs `rumbo sessions` with `arguments` in `dir`, and returns what it
-/// printed, or what it said went wrong.
-fn run(
+/// Runs a command of rumbo's command line, such as `rumbo sessions`, with
+/// `arguments` in `dir`, and returns what it printed, or what it said went
+/// wrong. It waits for rumbo, so it belongs on a background thread.
+pub fn run(
     rumbo: &Path,
     dir: &Path,
+    command: &str,
     arguments: &[&str],
     environment: &Environment,
 ) -> Result<String, String> {
     let output = Command::new(rumbo)
-        .arg("sessions")
+        .arg(command)
         .args(arguments)
         .current_dir(dir)
         .envs(
@@ -105,7 +125,7 @@ fn run(
         let said = String::from_utf8_lossy(&output.stderr).trim().to_string();
 
         return Err(match said.is_empty() {
-            true => format!("rumbo sessions stopped ({})", output.status),
+            true => format!("rumbo {command} stopped ({})", output.status),
             false => said,
         });
     }
@@ -159,6 +179,13 @@ mod tests {
             }
         );
         assert_eq!(listed[1].value().description, "failed, 1 turn");
+        assert_eq!(
+            listed[2].value().description,
+            "new, 0 turns, a branch of b2"
+        );
+        assert!(stopped(&listed[1].value()));
+        assert!(!stopped(&listed[0].value()));
+        assert!(!stopped(&listed[2].value()));
         assert!(read("[]").unwrap().is_empty());
         assert!(read("no sessions yet").is_err());
     }

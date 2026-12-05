@@ -39,7 +39,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
 /// How a row of tabs looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TabsVariant {
-    /// The tabs on a quiet ground, the one chosen raised from it.
+    /// The tabs on one track, the one chosen standing off it, as a
+    /// segmented control of macOS.
     #[default]
     Pill,
     /// The tabs over a line, the one chosen marked on it.
@@ -184,21 +185,33 @@ impl RenderOnce for Tabs {
                     item.child(Icon::new(icon).with_size(size))
                 })
                 .child(tab.label)
-                .rounded(radius)
-                .when(ringed && chosen, |item| item.shadow(ring))
+                .rounded(match pill {
+                    true => radius - rems_from_px(1.),
+                    false => radius,
+                })
                 .map(|item| match pill {
-                    true => item.when(chosen, |item| item.bg(colors.background).shadow_sm()),
-                    false => item.when(chosen, |item| {
-                        item.child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .right_0()
-                                .bottom_0()
-                                .h(px(2.))
-                                .bg(colors.primary),
-                        )
+                    // The one chosen stands off the track, as a segment
+                    // of a segmented control does.
+                    true => item.when(chosen, |item| {
+                        item.bg(colors.segment).shadow(match ringed {
+                            true => ring,
+                            false => theme.control_shadow(),
+                        })
                     }),
+                    false => {
+                        item.when(ringed && chosen, |item| item.shadow(ring))
+                            .when(chosen, |item| {
+                                item.child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .right_0()
+                                        .bottom_0()
+                                        .h(px(2.))
+                                        .bg(colors.primary),
+                                )
+                            })
+                    }
                 });
 
             if tab.disabled {
@@ -230,9 +243,10 @@ impl RenderOnce for Tabs {
             .font_weight(FontWeight::MEDIUM)
             .map(|row| match pill {
                 true => row
-                    .p(rems_from_px(3.))
-                    .rounded(theme.radius_lg)
-                    .bg(colors.muted),
+                    .p(rems_from_px(2.))
+                    .gap(rems_from_px(1.))
+                    .rounded(radius + rems_from_px(1.))
+                    .bg(colors.secondary),
 
                 // The line goes under the tabs, as a border would go over the
                 // mark of the one chosen.
@@ -274,8 +288,15 @@ impl RenderOnce for Tabs {
                 .on_action(move |_: &Last, window, cx| last(window, cx));
         }
 
-        row.style().refine(&self.style);
-        row
+        // A row on a ground is as wide as its tabs, whatever room it is
+        // given; one over a line takes the room, and its line with it.
+        let mut tabs = h_flex().flex_none().child(match pill {
+            true => row,
+            false => row.w_full(),
+        });
+
+        tabs.style().refine(&self.style);
+        tabs
     }
 }
 

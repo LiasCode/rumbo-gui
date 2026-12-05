@@ -15,7 +15,7 @@ use crate::button::{Button, ClickHandler};
 use crate::child_id;
 use crate::icon::{Icon, IconName};
 use crate::root::{h_flex, v_flex};
-use crate::size::{Sizable as _, Size};
+use crate::size::{BODY, Sizable as _, Size};
 use crate::theme::ActiveTheme as _;
 use crate::tone::Tone;
 
@@ -118,7 +118,7 @@ impl RenderOnce for Alert {
             .flex_1()
             .min_w_0()
             .gap_1()
-            .text_sm()
+            .text_size(BODY)
             .when_some(self.title, |words, title| {
                 words.child(
                     div()

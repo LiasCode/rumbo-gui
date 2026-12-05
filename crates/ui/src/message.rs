@@ -1,6 +1,7 @@
-//! A message in a conversation: what was said, on a quiet ground, with a
-//! few words over it that say how it was said. The person's own messages
-//! stand at the end, and what is said to them at the start.
+//! A message in a conversation: what was said, in a bubble, with a few
+//! words over it that say how it was said. The person's own messages stand
+//! at the end, on the accent, and what is said to them at the start, on a
+//! quiet ground.
 
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, Refineable as _, RenderOnce, SharedString,
@@ -8,6 +9,7 @@ use gpui::{
 };
 
 use crate::root::v_flex;
+use crate::size::rems_from_px;
 use crate::theme::ActiveTheme as _;
 
 /// Which side a message stands on.
@@ -67,11 +69,17 @@ impl RenderOnce for Message {
         let mut bubble = div()
             .max_w(relative(0.8))
             .px_3()
-            .py_2()
-            .rounded(theme.radius_lg)
-            .bg(colors.muted)
+            .py_1p5()
+            .rounded(rems_from_px(16.))
+            // What the person said is on the accent, as in Messages; what
+            // was said to them is on a quiet ground.
+            .map(|bubble| match end {
+                true => bubble
+                    .bg(colors.primary)
+                    .text_color(colors.primary_foreground),
+                false => bubble.bg(colors.secondary).text_color(colors.foreground),
+            })
             .text_sm()
-            .text_color(colors.foreground)
             .children(self.children);
 
         bubble.style().refine(&self.style);

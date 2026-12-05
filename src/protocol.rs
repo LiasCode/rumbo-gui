@@ -47,8 +47,9 @@ pub const GROUP_EXTENSION: &str = "extension";
 /// person's messages branch and compact it; the details panel shows its
 /// status and skills;
 /// the picker changes the model and the options a session keeps; and the
-/// settings show everything that is set, with `config`, and change the
-/// system settings and the providers. Each is offered only when
+/// settings show everything that is set, with `config`, and list and change
+/// the system settings, the session's options, the providers, and the
+/// extensions, with the `-values` and `-set` functions of each. Each is offered only when
 /// `initialize` lists it, and called with the parameters it describes there.
 pub const FUNCTION_RENAME: &str = "rename";
 pub const FUNCTION_BRANCH: &str = "branch";
@@ -57,13 +58,27 @@ pub const FUNCTION_STATUS: &str = "status";
 pub const FUNCTION_SKILLS: &str = "skills";
 pub const FUNCTION_USE: &str = "use";
 pub const FUNCTION_SESSION_SET: &str = "session-set";
+pub const FUNCTION_SESSION_VALUES: &str = "session-values";
 pub const FUNCTION_CONFIG: &str = "config";
 pub const FUNCTION_SYSTEM_SET: &str = "system-set";
+pub const FUNCTION_SYSTEM_VALUES: &str = "system-values";
 pub const FUNCTION_PROVIDERS: &str = "providers";
 pub const FUNCTION_PROVIDER_SHOW: &str = "provider-show";
 pub const FUNCTION_PROVIDER_SET: &str = "provider-set";
+pub const FUNCTION_PROVIDER_VALUES: &str = "provider-values";
 pub const FUNCTION_PROVIDER_ADD: &str = "provider-add";
 pub const FUNCTION_PROVIDER_RM: &str = "provider-rm";
+pub const FUNCTION_EXTENSIONS: &str = "extensions";
+pub const FUNCTION_EXTENSION_SHOW: &str = "extension-show";
+pub const FUNCTION_EXTENSION_SET: &str = "extension-set";
+pub const FUNCTION_EXTENSION_VALUES: &str = "extension-values";
+pub const FUNCTION_EXTENSION_ADD: &str = "extension-add";
+pub const FUNCTION_EXTENSION_RM: &str = "extension-rm";
+
+/// The system setting that names the provider rumbo starts a session
+/// with, which a provider's card in the settings changes to it. It is
+/// used only when `system-values` lists it.
+pub const SETTING_DEFAULT_PROVIDER: &str = "default_provider";
 
 pub const EVENT_CONTEXT: &str = "context";
 pub const EVENT_TEXT: &str = "text";
@@ -125,7 +140,7 @@ pub struct InitializeResult {
 
 /// Starts a run on `objective`, and the files given with it, or continues
 /// the session's last one. The run uses the model and the options its
-/// session keeps.
+/// session keeps, but for those it names itself.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RunParams {
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -136,6 +151,14 @@ pub struct RunParams {
     pub files: Vec<String>,
     #[serde(skip_serializing_if = "is_false")]
     pub resume: bool,
+    /// The model of this run alone, among those the session's provider
+    /// offers; empty for the session's.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub model: String,
+    /// The option values of this run alone, by name; what is left out keeps
+    /// the value in force in the session.
+    #[serde(skip_serializing_if = "serde_json::Map::is_empty")]
+    pub options: serde_json::Map<String, Json>,
 }
 
 /// How a run ended.
@@ -218,6 +241,9 @@ pub struct Event {
     /// The paths of the files given with an objective or a steer, in a
     /// history.
     pub files: Vec<String>,
+    /// How long a run took, in milliseconds, in the `ended` of a history;
+    /// zero when the session does not know.
+    pub took: i64,
 }
 
 /// A function of the host or of the provider, which a front end offers
@@ -493,6 +519,20 @@ mod tests {
             ..RunParams::default()
         };
         let cancel = CancelParams { run: 0, invoke: 4 };
+        let once = RunParams {
+            objective: "add a flag".into(),
+            model: "big".into(),
+            options: serde_json::json!({"effort": "high"})
+                .as_object()
+                .cloned()
+                .unwrap_or_default(),
+            ..RunParams::default()
+        };
+
+        assert_eq!(
+            serde_json::to_string(&once).unwrap(),
+            r#"{"objective":"add a flag","model":"big","options":{"effort":"high"}}"#
+        );
 
         assert_eq!(serde_json::to_string(&cancel).unwrap(), r#"{"invoke":4}"#);
 

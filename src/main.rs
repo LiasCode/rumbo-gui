@@ -2,6 +2,7 @@
 //! a project, or is started by rumbo as a registered front end, and speaks
 //! the Agent Frontend Protocol with it.
 
+mod changes;
 mod choices;
 mod commands;
 mod config;
@@ -18,6 +19,7 @@ mod navigation;
 mod order;
 mod outline;
 mod picture;
+mod plugins;
 mod preferences;
 mod protocol;
 mod rumbos;

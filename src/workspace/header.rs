@@ -5,7 +5,7 @@
 use gpui::{
     AnyElement, App, ClipboardItem, Context, IntoElement, ParentElement as _, Styled as _, Window,
 };
-use ui::{Button, DropdownMenu, IconName, MenuItem, Placement, Sizable as _, h_flex};
+use ui::{Button, DropdownMenu, IconName, MenuItem, Placement, h_flex};
 
 use super::{Panel, Workspace};
 use crate::protocol;
@@ -34,7 +34,6 @@ impl Workspace {
         let panel = |id: &'static str, icon: IconName, which: Panel, tooltip: &'static str| {
             Button::new(id)
                 .ghost()
-                .small()
                 .icon(icon)
                 .selected(self.panel == Some(which))
                 .tooltip(tooltip)
@@ -45,7 +44,7 @@ impl Workspace {
 
         h_flex()
             .flex_shrink_0()
-            .gap_1()
+            .gap_0p5()
             .child(panel(
                 "panel-changes",
                 IconName::GitBranch,
@@ -60,7 +59,7 @@ impl Workspace {
             ))
             .child(panel(
                 "panel-details",
-                IconName::Info,
+                IconName::PanelRight,
                 Panel::Details,
                 "The session's details (Ctrl-Alt-B)",
             ))
@@ -84,6 +83,7 @@ impl Workspace {
             // line, since no host deletes its own.
             made,
         );
+        let resumable = self.can_resume();
         let exportable = !self.blank
             && self
                 .views
@@ -92,7 +92,6 @@ impl Workspace {
 
         let button = Button::new("session-menu")
             .ghost()
-            .small()
             .icon(IconName::Ellipsis)
             .tooltip("Session")
             .disabled(self.ended.is_some());
@@ -125,6 +124,10 @@ impl Workspace {
                         .icon(IconName::Shrink)
                         .disabled(!compact)
                         .on_click(act(|this, window, cx| this.compact(window, cx))),
+                    MenuItem::new("Continue Run")
+                        .icon(IconName::RotateCw)
+                        .disabled(!resumable)
+                        .on_click(act(|this, window, cx| this.resume(window, cx))),
                     MenuItem::separator(),
                     MenuItem::new("Export as Markdown…")
                         .icon(IconName::Download)

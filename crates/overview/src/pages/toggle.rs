@@ -216,7 +216,7 @@ pub fn render(demos: &mut Demos, _: &mut Window, cx: &mut Context<Overview>) -> 
         ),
         section(
             "Several",
-            "Each is pressed on its own. An outline group is joined into one.",
+            "Each is pressed on its own. An outline group is a segmented control: one track, with what is pressed standing off it.",
             shown,
             cx,
         ),

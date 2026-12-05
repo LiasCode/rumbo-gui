@@ -3,15 +3,18 @@
 //! the values it lists for them; the options are those the provider
 //! describes, each changed with the host's `session-set`, which checks it
 //! against what the provider describes. A run in progress goes on with what
-//! it started with.
+//! it started with. Chosen for the next task alone, a model and option
+//! values go with that task's `run` instead, and the session keeps what it
+//! has.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
     App, Context, Entity, ParentElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
 };
 use serde_json::{Value as Json, json};
-use ui::{ActiveTheme as _, Toast, rems_from_px, v_flex};
+use ui::{ActiveTheme as _, Checkbox, Toast, rems_from_px, v_flex};
 
 use super::form::{Field, Form};
 use super::{Feedback, Pending, Workspace};
@@ -145,6 +148,11 @@ impl Workspace {
         let toasts = self.toasts.clone();
         let focused = form.clone();
 
+        // Whether what is chosen is for the next task alone, and the
+        // dialogs, which draw again when that changes.
+        let only_next = Rc::new(Cell::new(false));
+        let shown_in = self.dialogs.downgrade();
+
         self.dialogs.update(cx, |dialogs, cx| {
             dialogs.open(
                 move |dialog, _, cx| {
@@ -168,6 +176,7 @@ impl Workspace {
                         let opened = opened.clone();
                         let workspace = workspace.clone();
                         let toasts = toasts.clone();
+                        let only_next = only_next.clone();
 
                         move |_: &mut Window, cx: &mut App| {
                             let after = form.read(cx).values(cx);
@@ -184,12 +193,21 @@ impl Workspace {
                                 })
                                 .collect();
 
-                            match choices::changes(&rows) {
-                                Ok(changes) => {
+                            let applied = match only_next.get() {
+                                true => choices::once(&rows).map(|once| {
+                                    let _ = workspace.update(cx, |this, cx| {
+                                        this.once = (!once.is_empty()).then_some(once);
+                                        cx.notify();
+                                    });
+                                }),
+                                false => choices::changes(&rows).map(|changes| {
                                     let _ = workspace
                                         .update(cx, |this, cx| this.change_session(changes, cx));
-                                    true
-                                }
+                                }),
+                            };
+
+                            match applied {
+                                Ok(()) => true,
 
                                 Err(problem) => {
                                     toasts.update(cx, |toasts, cx| {
@@ -220,6 +238,22 @@ impl Workspace {
                                     "The session keeps what is chosen here, for the tasks that start after. A task in progress goes on with what it started with.",
                                 ))
                                 .child(form.clone())
+                                .child({
+                                    let only_next = only_next.clone();
+                                    let shown_in = shown_in.clone();
+
+                                    Checkbox::new("picker-once")
+                                        .label("Only for the next task")
+                                        .description(
+                                            "The session keeps what it has; the next task alone uses the model and the options chosen here.",
+                                        )
+                                        .checked(only_next.get())
+                                        .on_change(move |checked, _, cx| {
+                                            only_next.set(*checked);
+
+                                            let _ = shown_in.update(cx, |_, cx| cx.notify());
+                                        })
+                                })
                                 .when(without_options, |column| {
                                     column.child(
                                         div()

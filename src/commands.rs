@@ -159,6 +159,22 @@ fn group_title(group: &str) -> String {
     }
 }
 
+/// What a call is given, a line for each parameter as `name: value`, for
+/// the person to see what a command that cannot be undone acts on.
+pub fn given(params: Option<&Json>) -> Vec<String> {
+    let Some(Json::Object(params)) = params else {
+        return Vec::new();
+    };
+
+    params
+        .iter()
+        .map(|(name, value)| match value {
+            Json::String(text) => format!("{name}: {text}"),
+            other => format!("{name}: {other}"),
+        })
+        .collect()
+}
+
 /// A name with its first letter in capitals, as a label or a button says it.
 pub fn capitalized(name: &str) -> String {
     let mut letters = name.chars();
@@ -445,6 +461,15 @@ mod tests {
         );
         // One there to list a parameter's values is no command.
         assert_eq!(system, ["config", "quit"]);
+    }
+
+    #[test]
+    fn says_what_a_call_is_given() {
+        assert_eq!(
+            given(Some(&json!({"provider": "toy", "turns": 3}))),
+            ["provider: toy", "turns: 3"]
+        );
+        assert!(given(None).is_empty());
     }
 
     #[test]

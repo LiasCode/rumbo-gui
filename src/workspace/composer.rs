@@ -1,22 +1,27 @@
 //! The composer: a card at the foot of the conversation where the person
 //! writes a task, or, while a run works, something for it to read, with the
-//! images pasted into it; with the model the session uses, which opens the
-//! picker, how full the model's context is and the tokens spent, and the
+//! files given with it: images pasted into it, and files of any kind
+//! chosen or dropped on it, which go by their paths; with the model the
+//! session uses, which opens the picker, what the next task alone uses
+//! instead, how full the model's context is and the tokens spent, and the
 //! buttons that send and cancel. Over it, Working turns while a run works
 //! in the session shown. Once the host is gone, it says why, and starts it
 //! again.
 
+use std::path::PathBuf;
+
 use gpui::{
-    AnyElement, ClipboardEntry, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
+    AnyElement, ClipboardEntry, Context, ExternalPaths, InteractiveElement as _, IntoElement,
+    ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _, Styled as _, Window,
+    div, prelude::FluentBuilder as _,
 };
 use ui::input_actions::{MoveDown, MoveUp, Paste};
 use ui::{
-    ActiveTheme as _, Button, IconName, Sizable as _, Spinner, Textarea, Toast, Tooltip, h_flex,
-    rems_from_px, v_flex,
+    ActiveTheme as _, Button, CAPTION, Icon, IconName, Sizable as _, Spinner, Textarea, Toast,
+    Tooltip, h_flex, rems_from_px, v_flex,
 };
 
-use super::{CancelRun, Workspace};
+use super::{CancelRun, Workspace, rows};
 use crate::picture;
 
 impl Workspace {
@@ -81,6 +86,29 @@ impl Workspace {
             .tooltip("Cancel the run (Escape)")
             .on_click(cx.listener(|this, _, window, cx| this.cancel(&CancelRun, window, cx)));
 
+        let attach = Button::new("attach")
+            .ghost()
+            .xsmall()
+            .icon(IconName::Plus)
+            .tooltip("Give files with it… (or drop them here)")
+            .on_click(cx.listener(|this, _, window, cx| this.attach(window, cx)));
+
+        // What the next task alone uses, with a way to take it back.
+        let once = self.once.as_ref().map(|once| {
+            Button::new("once")
+                .secondary()
+                .xsmall()
+                .icon(IconName::Close)
+                .icon_end()
+                .label(format!("Next task: {}", once.said()))
+                .tooltip("Only the next task uses it. Press to take it back")
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.once = None;
+                    this.focus(window, cx);
+                    cx.notify();
+                }))
+        });
+
         // It stays pressed while the provider is asked what can be chosen.
         let model = Button::new("model")
             .ghost()
@@ -103,15 +131,20 @@ impl Workspace {
 
         let card = v_flex()
             .w_full()
-            .rounded_xl()
+            .rounded(rems_from_px(14.))
             .border_1()
-            .border_color(cx.theme().colors.input)
-            .bg(cx.theme().colors.background)
-            .shadow_sm()
+            .border_color(cx.theme().colors.border)
+            .bg(cx.theme().colors.popover)
+            .shadow(cx.theme().control_shadow())
             .px_2()
             .pt_1()
-            .pb_1()
+            .pb_1p5()
             .gap_1()
+            // Files dropped on it go with what is sent next.
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+                this.take_files(dropped.paths().to_vec(), cx);
+                this.focus(window, cx);
+            }))
             .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                 if this.recall(-1, window, cx) {
                     cx.stop_propagation();
@@ -129,15 +162,18 @@ impl Workspace {
                     cx.stop_propagation();
                 }
             }))
-            .when(!self.pasted.is_empty(), |card| {
-                card.child(self.render_pasted(cx))
-            })
+            .when(
+                !self.pasted.is_empty() || !self.attached.is_empty(),
+                |card| card.child(self.render_given(cx)),
+            )
             .child(Textarea::new(&self.composer).bare(true))
             .child(
                 h_flex()
                     .gap_1()
                     .items_center()
+                    .child(attach)
                     .child(model)
+                    .children(once)
                     .when_some(usage, |row, (shown, exactly)| {
                         row.child(
                             div()
@@ -165,21 +201,109 @@ impl Workspace {
                 .text_xs()
                 .text_color(muted)
                 .child(Spinner::new().xsmall())
-                .child("Working")
+                .child(match self.worked() {
+                    Some(seconds) => format!("Working · {}", rows::clock(seconds)),
+                    None => "Working".into(),
+                })
         });
 
         column.children(status).child(card).into_any_element()
     }
 
-    /// The images pasted into the composer, each with a button that takes it
-    /// away.
-    fn render_pasted(&self, cx: &mut Context<Self>) -> AnyElement {
-        let border = cx.theme().colors.border;
+    /// Asks the desktop for files to give with what is sent next.
+    pub(super) fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Give".into()),
+        });
+
+        cx.spawn_in(window, async move |this, cx| {
+            let chosen = chosen.await;
+
+            let _ = this.update_in(cx, |this, window, cx| {
+                match chosen {
+                    Ok(Ok(Some(paths))) => this.take_files(paths, cx),
+
+                    Ok(Err(error)) => this.toast(
+                        Toast::new(format!("The files could not be chosen: {error}")).danger(),
+                        cx,
+                    ),
+
+                    _ => {}
+                }
+
+                this.focus(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Takes files into the composer, each once: the images the window can
+    /// show as images, and the rest by their paths.
+    fn take_files(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let paths: Vec<String> = paths
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .filter(|path| {
+                !self.attached.contains(path)
+                    && !self.pasted.iter().any(|image| image.path == *path)
+            })
+            .collect();
+        let (images, others) = picture::given(&paths);
+
+        self.pasted.extend(images);
+        self.attached.extend(others);
+        cx.notify();
+    }
+
+    /// What is given with what is sent next: the images, and the other
+    /// files by their names, each with a button that takes it away.
+    fn render_given(&self, cx: &mut Context<Self>) -> AnyElement {
+        let colors = cx.theme().colors;
+        let border = colors.border;
+
+        let files = self.attached.iter().enumerate().map(|(index, path)| {
+            let name = std::path::Path::new(path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.clone());
+            let path = path.clone();
+
+            h_flex()
+                .id(("attached", index))
+                .h(rems_from_px(24.))
+                .pl_2()
+                .gap_1()
+                .rounded_md()
+                .bg(colors.secondary)
+                .text_size(CAPTION)
+                .tooltip(move |_, cx| Tooltip::new(path.clone()).build(cx))
+                .child(Icon::new(IconName::FileText).xsmall().color(colors.primary))
+                .child(div().max_w(rems_from_px(220.)).truncate().child(name))
+                .child(
+                    Button::new(("unattach", index))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Close)
+                        .tooltip("Take the file away")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            if index < this.attached.len() {
+                                this.attached.remove(index);
+                            }
+
+                            this.focus(window, cx);
+                            cx.notify();
+                        })),
+                )
+        });
 
         h_flex()
             .flex_wrap()
             .gap_2()
             .pt_1()
+            .children(files)
             .children(self.pasted.iter().enumerate().map(|(index, image)| {
                 h_flex()
                     .items_start()

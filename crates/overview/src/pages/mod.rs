@@ -220,7 +220,7 @@ impl Page {
     pub fn about(self) -> &'static str {
         match self {
             Page::Typography => {
-                "The typefaces the components draw with: two bundled, and the desktop's own. The one in force is chosen here or under the navigation, and every page takes it at once."
+                "The typefaces the components draw with: three bundled, and the desktop's own. The one in force is chosen here or under the navigation, and every page takes it at once."
             }
             Page::Label => {
                 "The name of a field or a setting, with words that matter less beside it."
@@ -285,7 +285,7 @@ impl Page {
             Page::CodeView => {
                 "A file's text, read only: its lines numbered, colored by their syntax, and wrapped when too long. Only the rows in view are drawn."
             }
-            Page::Message => "A message in a conversation, on a quiet ground, with words over it.",
+            Page::Message => "A message in a conversation, in a bubble, with words over it.",
             Page::Sidebar => {
                 "The column beside the work: a head, groups of rows that hold rows, and a foot."
             }

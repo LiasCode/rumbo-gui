@@ -20,7 +20,7 @@ use crate::icon::{Icon, IconName};
 use crate::menu::{ContextMenu, MenuItem};
 use crate::root::{h_flex, v_flex};
 use crate::scroll::Scrollbar;
-use crate::size::{Sizable as _, rems_from_px};
+use crate::size::{BODY, CAPTION, Sizable as _, rems_from_px};
 use crate::theme::ActiveTheme as _;
 
 actions!(sidebar, [Open, Close]);
@@ -191,20 +191,21 @@ impl SidebarItem {
             .px_2()
             .gap_2()
             .rounded(radius)
-            .text_sm()
+            .text_size(BODY)
             .text_color(colors.foreground)
+            // A source list's icons are drawn in the accent.
             .when_some(self.icon, |row, icon| {
-                row.child(Icon::new(icon).small().color(colors.muted_foreground))
+                row.child(Icon::new(icon).small().color(match self.disabled {
+                    true => colors.muted_foreground,
+                    false => colors.primary,
+                }))
             })
             .child(div().flex_1().min_w_0().truncate().child(self.label))
             .children(suffix)
             .children(caret)
-            .when(self.active, |row| {
-                row.bg(colors.sidebar_accent)
-                    .font_weight(FontWeight::MEDIUM)
-            })
+            .when(self.active, |row| row.bg(colors.sidebar_accent))
             .when(hoverable, |row| {
-                row.hover(move |style| style.bg(colors.sidebar_accent.opacity(0.8)))
+                row.hover(move |style| style.bg(colors.sidebar_accent.opacity(0.6)))
             })
             .key_context(CONTEXT)
             .on_action(move |_: &Open, _, cx| {
@@ -266,12 +267,9 @@ impl SidebarItem {
             .when(!children.is_empty(), |item| {
                 item.child(
                     v_flex()
-                        .gap_0p5()
-                        .ml(rems_from_px(14.))
-                        .pl(rems_from_px(10.))
-                        .py_0p5()
-                        .border_l_1()
-                        .border_color(colors.border)
+                        .gap_px()
+                        .pl(rems_from_px(22.))
+                        .py_px()
                         .children(children),
                 )
             })
@@ -372,15 +370,15 @@ impl RenderOnce for Sidebar {
 
             groups.push(
                 v_flex()
-                    .gap_0p5()
+                    .gap_px()
                     .child(
                         div()
-                            .h(rems_from_px(28.))
+                            .h(rems_from_px(24.))
                             .px_2()
                             .flex()
                             .items_center()
-                            .text_xs()
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_size(CAPTION)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(colors.muted_foreground)
                             .child(group.label),
                     )
