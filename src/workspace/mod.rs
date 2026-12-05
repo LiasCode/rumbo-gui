@@ -16,10 +16,13 @@ mod form;
 mod git_history;
 mod header;
 mod hosts;
+mod inspect;
 mod marks;
+mod mentions;
 mod palette;
 mod panel;
 mod picker;
+mod queued;
 mod rows;
 mod talk;
 
@@ -50,6 +53,7 @@ use crate::protocol::{
     self, CancelParams, DescribeResult, Event, Function, HistoryResult, HostResult, HostState,
     ProcessesResult, RecallResult, RpcError, RunParams, RunResult, SteerParams, Value,
 };
+use crate::queue::Queue;
 use crate::usage::Spent;
 
 use form::{Changed, Field, Form};
@@ -57,7 +61,16 @@ use hosts::{Arrived, Attached};
 
 pub use hosts::Launcher;
 
-actions!(workspace, [CancelRun, ToggleChanges, ToggleDetails]);
+actions!(
+    workspace,
+    [
+        CancelRun,
+        QueueTask,
+        ShowRequest,
+        ToggleChanges,
+        ToggleDetails
+    ]
+);
 
 const KEY_CONTEXT: &str = "Workspace";
 
@@ -66,13 +79,15 @@ const TICK: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What the composer says Enter will do, with and without a run.
 const TASK_HINT: &str = "Give rumbo a task";
-const STEER_HINT: &str = "Tell the run something; it reads it before its next request";
+const STEER_HINT: &str = "Tell the run something, or queue the next task with Alt-Enter";
 
 /// The keys of the workspace. Escape reaches it after the composer, which
 /// lets it through when it has nothing of its own to dismiss.
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", CancelRun, Some(KEY_CONTEXT)),
+        KeyBinding::new("alt-enter", QueueTask, Some(KEY_CONTEXT)),
+        KeyBinding::new("ctrl-alt-r", ShowRequest, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-shift-g", ToggleChanges, Some(KEY_CONTEXT)),
         KeyBinding::new("ctrl-alt-b", ToggleDetails, Some(KEY_CONTEXT)),
     ]);
@@ -207,6 +222,8 @@ struct SessionView {
     /// The run of this window working in the session, by the id of its run
     /// request.
     run: Option<i64>,
+    /// The tasks that wait for the run to be done, each to start after it.
+    queue: Queue<queued::Waiting>,
     /// The tool calls opened to show their arguments and result.
     expanded: HashSet<ItemId>,
     _scrolling: Subscription,
@@ -225,6 +242,7 @@ impl SessionView {
             scroller,
             spent: Spent::default(),
             run: None,
+            queue: Queue::default(),
             expanded: HashSet::new(),
             _scrolling: scrolling,
         }
@@ -307,6 +325,10 @@ pub struct Workspace {
     /// What the next task uses in place of what the session keeps, when
     /// the picker chose it for one task.
     once: Option<Once>,
+    /// The files of the project a mention in the composer chooses from.
+    mentions: mentions::Mentions,
+    /// The request of a turn, while it is looked at.
+    inspecting: Option<inspect::Inspecting>,
     palette: Entity<CommandPaletteState>,
     /// The picker waits for what the provider offers.
     picking: bool,
@@ -374,10 +396,10 @@ impl Workspace {
         let subscriptions = vec![cx.subscribe_in(
             &composer,
             window,
-            |this, _, event: &InputEvent, window, cx| {
-                if *event == InputEvent::Submit {
-                    this.submit(window, cx);
-                }
+            |this, _, event: &InputEvent, window, cx| match event {
+                InputEvent::Submit => this.submit(window, cx),
+                InputEvent::Change => this.mention_typed(cx),
+                _ => {}
             },
         )];
 
@@ -401,6 +423,8 @@ impl Workspace {
             pasted: Vec::new(),
             attached: Vec::new(),
             once: None,
+            mentions: mentions::Mentions::default(),
+            inspecting: None,
             palette,
             picking: false,
             form: None,
@@ -973,23 +997,10 @@ impl Workspace {
     /// Sends what the composer holds: a task, or, during a run, something
     /// for the run to read before its next request.
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.composer.read(cx).value().trim().to_string();
-
-        let nothing = text.is_empty() && self.pasted.is_empty() && self.attached.is_empty();
-
-        if nothing || self.ended.is_some() {
+        let Some((text, images, others)) = self.composed(window, cx) else {
             return;
-        }
+        };
 
-        if !text.is_empty() {
-            self.history.remember(&text);
-        }
-
-        self.composer
-            .update(cx, |state, cx| state.set_value("", window, cx));
-
-        let images = std::mem::take(&mut self.pasted);
-        let others = std::mem::take(&mut self.attached);
         let sent: Vec<String> = picture::paths(&images)
             .into_iter()
             .chain(others.iter().cloned())
@@ -1030,25 +1041,47 @@ impl Workspace {
             None => {
                 // What the picker chose for one task goes with this one.
                 let once = self.once.take().unwrap_or_default();
-
-                self.start(
-                    RunParams {
-                        objective: text.clone(),
-                        files: sent,
-                        model: once.model,
-                        options: once.options,
-                        ..RunParams::default()
-                    },
+                let task = queued::Waiting {
                     text,
                     images,
-                    window,
-                    cx,
-                );
-                self.name_files(&current, others, cx);
+                    others,
+                    once,
+                };
+
+                self.begin(&current, task, cx);
             }
         }
 
         cx.notify();
+    }
+
+    /// Takes what the composer holds to send it: the text, the images, and
+    /// the other files. None when it holds nothing, or the host is gone.
+    fn composed(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(String, Vec<Picture>, Vec<String>)> {
+        let text = self.composer.read(cx).value().trim().to_string();
+
+        let nothing = text.is_empty() && self.pasted.is_empty() && self.attached.is_empty();
+
+        if nothing || self.ended.is_some() {
+            return None;
+        }
+
+        if !text.is_empty() {
+            self.history.remember(&text);
+        }
+
+        self.close_mention(cx);
+        self.composer
+            .update(cx, |state, cx| state.set_value("", window, cx));
+
+        let images = std::mem::take(&mut self.pasted);
+        let others = std::mem::take(&mut self.attached);
+
+        Some((text, images, others))
     }
 
     /// Names, after the person's message, the files given with it that are
@@ -1112,28 +1145,50 @@ impl Workspace {
         self.start_as(params, Kind::Task(label, images), window, cx);
     }
 
-    /// Starts a run, showing `shown` for what started it.
+    /// Starts a run in the session shown, showing `shown` for what started
+    /// it.
     fn start_as(&mut self, params: RunParams, shown: Kind, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.request(protocol::METHOD_RUN, &params, Pending::Run) else {
+        let Some(serial) = self.here().map(|held| held.serial) else {
             return;
         };
 
         let current = self.current.clone();
-        let view = self.view(&current, cx);
+
+        self.start_in(&current, serial, params, shown, cx);
+    }
+
+    /// Starts a run in a session, at its host, showing `shown` for what
+    /// started it. False when the host is gone.
+    fn start_in(
+        &mut self,
+        session: &str,
+        serial: u64,
+        params: RunParams,
+        shown: Kind,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(id) = self.request_of(serial, protocol::METHOD_RUN, &params, Pending::Run) else {
+            return false;
+        };
+
+        let view = self.view(session, cx);
 
         view.run = Some(id);
 
         let change = view.conversation.push(shown);
 
-        self.runs.insert(id, current.clone());
+        self.runs.insert(id, session.to_string());
         self.started.insert(id, std::time::Instant::now());
-        self.show(&current, change, cx);
+        self.show(session, change, cx);
         self.set_hint(cx);
         self.tick(cx);
         cx.notify();
+
+        true
     }
 
-    /// Draws the window again each second until no run works.
+    /// Draws the window again each second while a run works, so how long
+    /// it has worked keeps time.
     fn tick(&mut self, cx: &mut Context<Self>) {
         if self.ticking.is_some() {
             return;
@@ -1167,6 +1222,11 @@ impl Workspace {
     /// Gives up the provider's function in progress, else cancels the run
     /// of the session shown, as rumbo's terminal UI does with Ctrl-C.
     fn cancel(&mut self, _: &CancelRun, _: &mut Window, cx: &mut Context<Self>) {
+        // Escape first puts away the files a mention chooses from.
+        if self.close_mention(cx) {
+            return;
+        }
+
         if self.talking.is_some() {
             self.give_up(cx);
             return;
@@ -1596,13 +1656,16 @@ impl Workspace {
         cx.emit(WorkspaceEvent::RunEnded {
             session: key.clone(),
             title: self.title_of(&key),
-            status,
+            status: status.clone(),
             error,
             shown,
         });
 
         self.refresh_sessions(cx);
         self.refresh_panel(cx);
+
+        // The task that waited for this run starts now, when it is done.
+        self.follow(&key, &status, cx);
 
         // A session left behind has nothing to do now, and a host may be
         // one too many.
@@ -2203,6 +2266,10 @@ impl Render for Workspace {
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::cancel))
+            .on_action(cx.listener(Self::queue))
+            .on_action(
+                cx.listener(|this, _: &ShowRequest, window, cx| this.show_request(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &ToggleChanges, window, cx| {
                 this.toggle_panel(Panel::Changes, window, cx)
             }))

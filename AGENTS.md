@@ -18,8 +18,8 @@ must not do. Both live in the rumbo repository.
   order it was sent. Do not split answers from events.
 - **Logic out of views.** What the window shows is built from events in
   plain modules that are tested without GPUI (`conversation`, `usage`,
-  `history`, `commands`, `choices`, `changes`, `navigation`, `outline`,
-  `order`). A
+  `history`, `commands`, `choices`, `changes`, `queue`, `mention`,
+  `request`, `navigation`, `outline`, `order`). A
   view draws them and sends requests; a form says which lists it needs,
   and the workspace asks for them.
 - **Nothing opens a file before `--attached` takes descriptors 3 and 4.**
@@ -58,7 +58,8 @@ must not do. Both live in the rumbo repository.
   shown last, and closes all of them with the project. What no host says,
   the sessions there are and deleting one, is asked of rumbo's command
   line, `rumbo sessions -json` and `rumbo sessions rm`, in
-  `src/sessions.rs`, and so are its plugins, with `rumbo plugin list`,
+  `src/sessions.rs`, with what a turn sent the provider, `rumbo request`,
+  and so are its plugins, with `rumbo plugin list`,
   `show`, `add`, `update`, and `rm`, in `src/plugins.rs`, through the
   runner of `src/sessions.rs`; nothing else runs rumbo's command line.
   Nothing reads rumbo's files. What the hosts
@@ -71,6 +72,8 @@ must not do. Both live in the rumbo repository.
   files panel lists its folders on a background thread too, as each is
   opened, and reads the file it shows there as well, and a reply's images,
   and those a history says were given, are read from the paths they name;
+  a mention in the composer lists the project's files with `git ls-files`,
+  or by reading its folders outside Git, on a background thread;
   the window edits no file of the person's.
 - **An image of the web shows only once the person asks.** A reply's
   image could carry what the model read to whoever serves it, so nothing
@@ -127,7 +130,13 @@ a steer during a run, which shows at once, faded, until the run reads it,
 and what the composer says while it waits, Working over the composer
 while a run works, and none once it ends,
 an image pasted with Ctrl-V into a task and into a steer, one taken away,
-and one sent alone, Escape to cancel, Up and Down in the composer, bringing back what was asked
+and one sent alone, a file named with `@` in the composer, chosen with
+Enter, with Tab, and with a press, its list put away with Escape, and the
+task sent with it, a task queued with Alt-Enter while a run works, two
+that follow one another, one that starts in a session left behind, the
+queue held by a run that fails, gone on with Run Next and cleared, and a
+task of it taken back to be changed, the request of the last turn with
+Ctrl-Alt-R, the turn before it, and its JSON copied, Escape to cancel, Up and Down in the composer, bringing back what was asked
 in another session, a session opened with its history, going back and
 forward between sessions, projects, a new session, and the settings, with
 the toolbar's arrows and with Alt-Left and Alt-Right, and past a session

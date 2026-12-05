@@ -98,6 +98,24 @@ pub fn remove(
     run(rumbo, dir, "sessions", &["rm", session], environment).map(|_| ())
 }
 
+/// What a turn of a session sent the provider, as it was sent: the
+/// parameters of its request, as JSON. rumbo counts the turns from 1.
+pub fn request(
+    rumbo: &Path,
+    dir: &Path,
+    session: &str,
+    turn: u64,
+    environment: &Environment,
+) -> Result<String, String> {
+    run(
+        rumbo,
+        dir,
+        "request",
+        &[session, &turn.to_string()],
+        environment,
+    )
+}
+
 /// Runs a command of rumbo's command line, such as `rumbo sessions`, with
 /// `arguments` in `dir`, and returns what it printed, or what it said went
 /// wrong. It waits for rumbo, so it belongs on a background thread.

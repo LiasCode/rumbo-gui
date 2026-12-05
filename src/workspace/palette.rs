@@ -36,6 +36,8 @@ enum Entry {
     Changes,
     Files,
     Details,
+    Request,
+    Queue,
     Export,
     Editor,
     /// A session of the project, by its id and how it is shown.
@@ -68,6 +70,8 @@ impl Workspace {
             Entry::Changes,
             Entry::Files,
             Entry::Details,
+            Entry::Request,
+            Entry::Queue,
             Entry::Export,
             Entry::Editor,
             Entry::OpenProject,
@@ -436,6 +440,8 @@ fn chose_entry(
         Some(Entry::Changes) => this.toggle_panel(super::Panel::Changes, window, cx),
         Some(Entry::Files) => this.toggle_panel(super::Panel::Files, window, cx),
         Some(Entry::Details) => this.toggle_panel(super::Panel::Details, window, cx),
+        Some(Entry::Request) => this.show_request(window, cx),
+        Some(Entry::Queue) => this.queue(&super::QueueTask, window, cx),
         Some(Entry::Export) => this.export(window, cx),
         Some(Entry::Editor) => cx.emit(WorkspaceEvent::OpenInEditor {
             path: this.dir.clone(),
@@ -490,6 +496,16 @@ fn item(entry: &Entry) -> CommandItem {
         Entry::Details => (
             "Details".into(),
             "How the session stands, and its skills (Ctrl-Alt-B)".into(),
+        ),
+
+        Entry::Request => (
+            "Show Request…".into(),
+            "What the last turn sent the provider, and the turns before it (Ctrl-Alt-R)".into(),
+        ),
+
+        Entry::Queue => (
+            "Queue Task".into(),
+            "Line up what the composer holds, to start when the run is done (Alt-Enter)".into(),
         ),
 
         Entry::Export => (

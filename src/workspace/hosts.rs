@@ -173,7 +173,7 @@ impl Workspace {
 
     /// The host that holds a session: for a new one, the one nothing was
     /// asked in yet.
-    fn holding(&self, session: &str) -> Option<&Attached> {
+    pub(super) fn holding(&self, session: &str) -> Option<&Attached> {
         self.hosts
             .iter()
             .find(|held| held.session == session && (!session.is_empty() || !self.is_working("")))

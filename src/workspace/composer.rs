@@ -4,8 +4,9 @@
 //! chosen or dropped on it, which go by their paths; with the model the
 //! session uses, which opens the picker, what the next task alone uses
 //! instead, how full the model's context is and the tokens spent, and the
-//! buttons that send and cancel. Over it, Working turns while a run works
-//! in the session shown. Once the host is gone, it says why, and starts it
+//! buttons that send, queue, and cancel. Over it, Working turns while a
+//! run works in the session shown, the tasks queued wait, and the files a
+//! mention could be show. Once the host is gone, it says why, and starts it
 //! again.
 
 use std::path::PathBuf;
@@ -15,13 +16,13 @@ use gpui::{
     ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _, Styled as _, Window,
     div, prelude::FluentBuilder as _,
 };
-use ui::input_actions::{MoveDown, MoveUp, Paste};
+use ui::input_actions::{Enter, MoveDown, MoveUp, Paste};
 use ui::{
-    ActiveTheme as _, Button, CAPTION, Icon, IconName, Sizable as _, Spinner, Textarea, Toast,
-    Tooltip, h_flex, rems_from_px, v_flex,
+    ActiveTheme as _, Button, CAPTION, FocusNext, Icon, IconName, Sizable as _, Spinner, Textarea,
+    Toast, Tooltip, h_flex, rems_from_px, v_flex,
 };
 
-use super::{CancelRun, Workspace, rows};
+use super::{CancelRun, QueueTask, Workspace, rows};
 use crate::picture;
 
 impl Workspace {
@@ -86,6 +87,19 @@ impl Workspace {
             .tooltip("Cancel the run (Escape)")
             .on_click(cx.listener(|this, _, window, cx| this.cancel(&CancelRun, window, cx)));
 
+        // What is written can wait for the run instead of being told to it.
+        let queued = self
+            .views
+            .get(&self.current)
+            .is_some_and(|view| !view.queue.is_empty());
+        let queue = Button::new("queue")
+            .outline()
+            .small()
+            .rounded_full()
+            .icon(IconName::Clock)
+            .tooltip("Queue it as the next task (Alt-Enter)")
+            .on_click(cx.listener(|this, _, window, cx| this.queue(&QueueTask, window, cx)));
+
         let attach = Button::new("attach")
             .ghost()
             .xsmall()
@@ -145,13 +159,25 @@ impl Workspace {
                 this.take_files(dropped.paths().to_vec(), cx);
                 this.focus(window, cx);
             }))
+            // While a mention shows its files, the arrows move along them
+            // and Enter and Tab choose one.
             .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
-                if this.recall(-1, window, cx) {
+                if this.move_mention(-1, cx) || this.recall(-1, window, cx) {
                     cx.stop_propagation();
                 }
             }))
             .capture_action(cx.listener(|this, _: &MoveDown, window, cx| {
-                if this.recall(1, window, cx) {
+                if this.move_mention(1, cx) || this.recall(1, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &Enter, window, cx| {
+                if this.choose_mention(None, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &FocusNext, window, cx| {
+                if this.choose_mention(None, window, cx) {
                     cx.stop_propagation();
                 }
             }))
@@ -189,6 +215,7 @@ impl Workspace {
                     })
                     .child(div().flex_1())
                     .when(working, |row| row.child(cancel))
+                    .when(working || queued, |row| row.child(queue))
                     .child(send),
             );
 
@@ -207,7 +234,12 @@ impl Workspace {
                 })
         });
 
-        column.children(status).child(card).into_any_element()
+        column
+            .children(status)
+            .children(self.render_queue(cx))
+            .children(self.render_mentions(cx))
+            .child(card)
+            .into_any_element()
     }
 
     /// Asks the desktop for files to give with what is sent next.
@@ -242,7 +274,7 @@ impl Workspace {
 
     /// Takes files into the composer, each once: the images the window can
     /// show as images, and the rest by their paths.
-    fn take_files(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+    pub(super) fn take_files(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let paths: Vec<String> = paths
             .iter()
             .map(|path| path.to_string_lossy().into_owned())

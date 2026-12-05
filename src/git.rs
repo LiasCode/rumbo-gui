@@ -73,6 +73,27 @@ pub fn changes(dir: &Path) -> Result<Changes, String> {
     })
 }
 
+/// The files of `dir` Git knows or would take, by their paths from it:
+/// those it tracks, and those it does not and does not ignore either.
+pub fn files(dir: &Path) -> Result<Vec<String>, String> {
+    let listed = git(
+        dir,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+    )?;
+
+    Ok(listed
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     run(dir, args, &[0])
 }

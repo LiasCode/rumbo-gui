@@ -53,7 +53,7 @@ impl Workspace {
             ))
             .child(panel(
                 "panel-files",
-                IconName::FolderOpen,
+                IconName::FolderTree,
                 Panel::Files,
                 "Explore project files (Ctrl-Alt-E)",
             ))

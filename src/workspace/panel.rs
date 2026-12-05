@@ -217,7 +217,7 @@ impl Workspace {
                 ("Git", IconName::GitBranch, self.render_git_history(cx))
             }
             Panel::Changes => ("Git", IconName::GitBranch, self.render_changes(cx)),
-            Panel::Files => ("Files", IconName::FolderOpen, self.render_files(window, cx)),
+            Panel::Files => ("Files", IconName::FolderTree, self.render_files(window, cx)),
             Panel::Details => ("Session", IconName::Info, self.render_details(cx)),
         };
 

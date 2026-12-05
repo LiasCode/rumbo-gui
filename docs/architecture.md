@@ -72,8 +72,9 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
   long as the window, and start again once no project is open.
 - **sessions** (`src/sessions.rs`) asks rumbo's command line what no host
   says: `rumbo sessions -json` lists the sessions of a folder, or of every
-  one, and `rumbo sessions rm` deletes one. It runs on a background
-  thread, and reads none of rumbo's files.
+  one, `rumbo sessions rm` deletes one, and `rumbo request` prints what a
+  turn sent the provider. It runs on a background thread, and reads none
+  of rumbo's files.
 - **catalog** (`src/shell/catalog.rs`) is what rumbo holds in every folder:
   the projects that have sessions, and the sessions of each, from
   **sessions**. It is asked again when the window comes to the front or a
@@ -239,6 +240,20 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
   from what the window shows, and **editor** (`src/editor.rs`) says which
   editor opens a project's folder: the person's choice, or one found on
   the PATH the hosts get, and which there are to choose from.
+- **queue** (`src/queue.rs`) is the tasks a person lines up for a session
+  while a run works in it. Each starts when the run before it is done, in
+  its session, shown or not; a run that failed or was cancelled holds
+  what waits until the person goes on or takes it away. The window keeps
+  them while it is open, and rumbo knows of each only once it starts.
+- **mention** (`src/mention.rs`) is a file of the project named in the
+  composer with `@`: what is being typed, the files it could be, the
+  likeliest first, and the text once one is chosen. The file goes with
+  the task by its path, as one attached does. The files are those Git
+  knows or would take, or those under the folder outside Git.
+- **request** (`src/request.rs`) reads what `rumbo request` prints, the
+  request of a turn as JSON, by its shape alone: what each part holds and
+  how much of the request it takes, so a person sees what fills the
+  model's context. The workspace shows it over the request itself.
 - **form** (`src/workspace/form.rs`) is a form built from the parameters a
   function describes, or from what the picker changes. A parameter whose
   values a function lists shows them in a list, asked for with what was

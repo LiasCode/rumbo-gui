@@ -34,6 +34,7 @@ pub enum IconName {
     FileText,
     FolderClosed,
     FolderOpen,
+    FolderTree,
     GitBranch,
     GitCompare,
     Image,
@@ -65,7 +66,7 @@ pub enum IconName {
 }
 
 impl IconName {
-    pub const ALL: [IconName; 53] = [
+    pub const ALL: [IconName; 54] = [
         IconName::ArrowDown,
         IconName::ArrowUp,
         IconName::BookOpen,
@@ -91,6 +92,7 @@ impl IconName {
         IconName::FileText,
         IconName::FolderClosed,
         IconName::FolderOpen,
+        IconName::FolderTree,
         IconName::GitBranch,
         IconName::GitCompare,
         IconName::Image,
@@ -149,6 +151,7 @@ impl IconName {
             IconName::FileText => "icons/file-text.svg",
             IconName::FolderClosed => "icons/folder-closed.svg",
             IconName::FolderOpen => "icons/folder-open.svg",
+            IconName::FolderTree => "icons/folder-tree.svg",
             IconName::GitBranch => "icons/git-branch.svg",
             IconName::GitCompare => "icons/git-compare.svg",
             IconName::Image => "icons/image.svg",

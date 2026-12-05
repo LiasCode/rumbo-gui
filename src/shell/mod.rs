@@ -121,7 +121,7 @@ pub fn bind_keys(cx: &mut App) {
 
 /// The window's keys, for the person to read: the keys, and what they do.
 /// They are bound in `bind_keys` here and in the workspace's.
-pub const SHORTCUTS: [(&str, &str); 19] = [
+pub const SHORTCUTS: [(&str, &str); 22] = [
     ("Enter", "Send the task, or tell the run in progress"),
     ("Shift-Enter", "Start a new line"),
     ("Up / Down", "Bring back what was asked in the project"),
@@ -143,6 +143,15 @@ pub const SHORTCUTS: [(&str, &str); 19] = [
     ("Ctrl-Shift-G", "The project's Git changes and history"),
     ("Ctrl-Alt-E", "Explore the project files"),
     ("Ctrl-Alt-B", "The session's details"),
+    ("Ctrl-Alt-R", "What the last turn sent the provider"),
+    (
+        "Alt-Enter",
+        "Queue what is written, to start when the run is done",
+    ),
+    (
+        "@, in the composer",
+        "Name a file of the project and give it",
+    ),
     ("Ctrl-Shift-E", "Open the project in the editor"),
     ("Ctrl-O", "Open a project"),
     ("Ctrl-F", "Search the sessions"),

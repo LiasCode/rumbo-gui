@@ -50,6 +50,16 @@ conversation, and rumbo's settings, without a terminal.
   files of any kind. They go with the task, or with what you tell a run,
   by their paths, and the model reads them with its tools; the
   conversation shows an image where you gave it, and names the rest.
+- **Name a file with @.** Type `@` and part of a name in the composer:
+  the files of the project that match show over it, and Enter gives the
+  one chosen with the task and writes its path.
+- **Queue the next task.** While a run works, Alt-Enter lines up what you
+  wrote instead of telling it to the run. Each task starts when the one
+  before is done, even in a session you left; a run that fails or is
+  cancelled holds the rest until you go on.
+- **See what the model was sent.** Ctrl-Alt-R shows the request of the
+  last turn as rumbo sent it, with what each part holds and how much of
+  it each takes, and the turns before it.
 - **Choose the model.** The picker changes the model and the options the
   session keeps; with Only for the next task, the next task alone uses
   what you chose, and the session keeps what it has.
@@ -113,6 +123,9 @@ rumbo-gui [--rumbo PATH] [DIR] [-- FLAGS]
 | Ctrl-Shift-G | What changed in the project's folder, as Git sees it |
 | Ctrl-Alt-E | Explore project files |
 | Ctrl-Alt-B | The session's details: its context, tokens, and skills |
+| Ctrl-Alt-R | What the last turn sent the provider |
+| Alt-Enter | Queue what is written, to start when the run is done |
+| @ | In the composer, name a file of the project and give it |
 | Ctrl-Shift-E | Open the project in your editor |
 | Ctrl-O | Open a project |
 | Ctrl-, | Settings |

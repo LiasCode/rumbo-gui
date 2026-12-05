@@ -36,6 +36,7 @@ impl Workspace {
             .gap_6()
             .child(self.render_session(cx))
             .child(self.render_usage(cx))
+            .child(self.render_request_offer(cx))
             .child(section(
                 "Skills",
                 said(&self.panels.skills, "skills", cx),
@@ -160,6 +161,31 @@ impl Workspace {
             .child(session)
             .child(section("Folder", folder.into_any_element(), cx))
             .child(section("Model", model.into_any_element(), cx))
+    }
+
+    /// The way to what a turn sent the provider, which fills the context.
+    fn render_request_offer(&self, cx: &mut Context<Self>) -> Div {
+        let offer = h_flex()
+            .items_start()
+            .gap_2()
+            .justify_between()
+            .child(
+                div()
+                    .min_w_0()
+                    .text_xs()
+                    .text_color(cx.theme().colors.muted_foreground)
+                    .child("What a turn sent the provider, and how much each part of it takes."),
+            )
+            .child(
+                Button::new("details-request")
+                    .ghost()
+                    .xsmall()
+                    .label("Show…")
+                    .tooltip("The request of the last turn (Ctrl-Alt-R)")
+                    .on_click(cx.listener(|this, _, window, cx| this.show_request(window, cx))),
+            );
+
+        section("Request", offer.into_any_element(), cx)
     }
 
     /// How full the model's context is, and the tokens the session spent,

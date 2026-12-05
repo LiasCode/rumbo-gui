@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use gpui::{AssetSource, Result, SharedString};
 
 /// Every file, by the path an element asks for.
-const FILES: [(&str, &[u8]); 53] = [
+const FILES: [(&str, &[u8]); 54] = [
     (
         "icons/arrow-down.svg",
         include_bytes!("../assets/icons/arrow-down.svg"),
@@ -96,6 +96,10 @@ const FILES: [(&str, &[u8]); 53] = [
     (
         "icons/folder-open.svg",
         include_bytes!("../assets/icons/folder-open.svg"),
+    ),
+    (
+        "icons/folder-tree.svg",
+        include_bytes!("../assets/icons/folder-tree.svg"),
     ),
     (
         "icons/git-branch.svg",
