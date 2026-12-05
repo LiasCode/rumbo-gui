@@ -188,7 +188,7 @@ fn editor_position(found: &[String], chosen: &str) -> usize {
 }
 
 /// One choice of a few, all in view.
-fn segments<T: Copy + PartialEq + 'static>(
+pub(super) fn segments<T: Copy + PartialEq + 'static>(
     name: &'static str,
     choices: &'static [T],
     current: T,

@@ -51,6 +51,22 @@ pub fn children(path: &Path) -> io::Result<Vec<Entry>> {
     Ok(entries)
 }
 
+/// What a folder lists of its entries, which come with the folders first:
+/// without those whose name starts with a dot unless `hidden`, and by name
+/// alone unless `folders_first`.
+pub fn listed(entries: &[Entry], hidden: bool, folders_first: bool) -> Vec<&Entry> {
+    let mut listed: Vec<&Entry> = entries
+        .iter()
+        .filter(|entry| hidden || !entry.name.to_string_lossy().starts_with('.'))
+        .collect();
+
+    if !folders_first {
+        listed.sort_by(|a, b| a.name.cmp(&b.name));
+    }
+
+    listed
+}
+
 /// The largest file shown as text; a larger one is the editor's to show.
 const MOST_SHOWN: u64 = 2 * 1024 * 1024;
 
@@ -83,6 +99,36 @@ pub fn text(path: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_without_what_is_hidden_and_by_name_when_asked() {
+        let entry = |name: &str, kind| Entry {
+            name: name.into(),
+            kind,
+        };
+        let entries = [
+            entry(".github", Kind::Folder),
+            entry("src", Kind::Folder),
+            entry(".env", Kind::File),
+            entry("README", Kind::File),
+        ];
+        let names = |listed: Vec<&Entry>| -> Vec<String> {
+            listed
+                .iter()
+                .map(|entry| entry.name.to_string_lossy().into_owned())
+                .collect()
+        };
+
+        assert_eq!(
+            names(listed(&entries, true, true)),
+            [".github", "src", ".env", "README"]
+        );
+        assert_eq!(names(listed(&entries, false, true)), ["src", "README"]);
+        assert_eq!(
+            names(listed(&entries, true, false)),
+            [".env", ".github", "README", "src"]
+        );
+    }
 
     #[test]
     fn reads_only_immediate_children_with_folders_first() -> io::Result<()> {

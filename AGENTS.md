@@ -19,7 +19,7 @@ must not do. Both live in the rumbo repository.
 - **Logic out of views.** What the window shows is built from events in
   plain modules that are tested without GPUI (`conversation`, `usage`,
   `history`, `commands`, `choices`, `changes`, `queue`, `mention`,
-  `request`, `navigation`, `outline`, `order`). A
+  `request`, `panes`, `navigation`, `outline`, `order`). A
   view draws them and sends requests; a form says which lists it needs,
   and the workspace asks for them.
 - **Nothing opens a file before `--attached` takes descriptors 3 and 4.**
@@ -70,7 +70,8 @@ must not do. Both live in the rumbo repository.
 - **The project's files are only read.** The changes panel runs `git` in
   the project's folder on a background thread and never writes there, the
   files panel lists its folders on a background thread too, as each is
-  opened, and reads the file it shows there as well, and a reply's images,
+  opened, asks Git what it ignores there with `git ls-files`, and reads
+  the files it shows there as well, and a reply's images,
   and those a history says were given, are read from the paths they name;
   a mention in the composer lists the project's files with `git ls-files`,
   or by reading its folders outside Git, on a background thread;
@@ -180,7 +181,15 @@ conversation dragged wider and
 narrower, kept for the next start, the files panel with a folder opened
 inside another and a file shown beside the tree, its syntax colored in
 both themes, a long line wrapped, one too large, one not text, and an
-empty one, the divider between them dragged, the file read again after it
+empty one, the divider between them dragged, a file's menu on the
+pointer's other button, a file shown with Split Right and one with Split
+Down inside it, their dividers dragged, a file pressed showing in the pane
+used last, a pane closed, which gives its room back, a file given with the
+next task and its path copied from the menu, a folder's menu, the
+settings' Files page with hidden files, what Git ignores, folders first,
+Git's marks, the indentation, what a press does (with the scratch editor),
+where files show, line numbers, and syntax colors each changed, kept for
+the next start, and restored, the file read again after it
 changed and closed, it and the project opened in the editor (an editor
 set in the scratch preferences to a script that writes down what it is
 given, so no editor of the person's opens), the panel opened from its button and with Ctrl-Alt-E while the

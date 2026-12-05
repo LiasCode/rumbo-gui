@@ -70,6 +70,13 @@ conversation, and rumbo's settings, without a terminal.
   says of it and opening in your editor; the Details panel, how full the
   model's context is, the tokens spent, and the skills the model is told
   of.
+- **Read files side by side.** Press a file in the Files panel to read
+  it there. Its menu, on the pointer's other button, has Split Right and
+  Split Down, which show it beside the file you used last or under it,
+  and gives the file with your next task. The settings' Files page
+  chooses what the tree lists (hidden files, what Git ignores, folders
+  first, Git's marks), what a press does, where files show, and whether
+  they have line numbers and syntax colors.
 - **Leave runs working.** Runs go on in other sessions and projects; the
   window tells you when one ends, and marks its session. Turn on Notify
   from the desktop in the settings, and the desktop tells you when one ends

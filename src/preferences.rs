@@ -98,6 +98,117 @@ impl Width {
     }
 }
 
+/// What a press on a file of the explorer does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Opens {
+    /// Shows it beside the tree.
+    #[default]
+    Viewer,
+    /// Opens it in the person's editor.
+    Editor,
+}
+
+impl Opens {
+    pub const ALL: [Opens; 2] = [Opens::Viewer, Opens::Editor];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Opens::Viewer => "Shows It Here",
+            Opens::Editor => "Opens the Editor",
+        }
+    }
+}
+
+/// Where the files shown go, of the explorer's tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Beside {
+    #[default]
+    Right,
+    Below,
+}
+
+impl Beside {
+    pub const ALL: [Beside; 2] = [Beside::Right, Beside::Below];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Beside::Right => "Right of the Tree",
+            Beside::Below => "Below the Tree",
+        }
+    }
+}
+
+/// How far the tree sets what a folder holds in from the folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Indent {
+    Narrow,
+    #[default]
+    Regular,
+    Wide,
+}
+
+impl Indent {
+    pub const ALL: [Indent; 3] = [Indent::Narrow, Indent::Regular, Indent::Wide];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Indent::Narrow => "Narrow",
+            Indent::Regular => "Regular",
+            Indent::Wide => "Wide",
+        }
+    }
+
+    /// How far each level is set in, in pixels.
+    pub fn pixels(self) -> f32 {
+        match self {
+            Indent::Narrow => 8.,
+            Indent::Regular => 14.,
+            Indent::Wide => 22.,
+        }
+    }
+}
+
+/// How the explorer of the project's files lists them, and how it shows
+/// one. At first it is as it was before it could be changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Explorer {
+    /// Lists the files and folders whose name starts with a dot.
+    pub hidden: bool,
+    /// Lists what Git ignores, such as what a build leaves.
+    pub ignored: bool,
+    /// Lists a folder's folders before its files.
+    pub folders_first: bool,
+    /// Marks each file and folder with what Git says of it.
+    pub git_marks: bool,
+    pub indent: Indent,
+    pub opens: Opens,
+    pub beside: Beside,
+    /// Numbers the lines of a file shown.
+    pub line_numbers: bool,
+    /// Colors the words of a file shown by their syntax.
+    pub syntax: bool,
+}
+
+impl Default for Explorer {
+    fn default() -> Self {
+        Explorer {
+            hidden: true,
+            ignored: true,
+            folders_first: true,
+            git_marks: true,
+            indent: Indent::default(),
+            opens: Opens::default(),
+            beside: Beside::default(),
+            line_numbers: true,
+            syntax: true,
+        }
+    }
+}
+
 /// The sizes the interface is drawn at, in percent of its own, from the
 /// smallest. Ctrl-+ and Ctrl-- step through them.
 pub const ZOOMS: [u32; 9] = [75, 80, 90, 100, 110, 125, 150, 175, 200];
@@ -155,6 +266,8 @@ pub struct Preferences {
     /// The projects pinned to the top of the sidebar, by their folder, in
     /// the order they were pinned.
     pub pinned: Vec<String>,
+    /// How the explorer of the project's files lists and shows them.
+    pub explorer: Explorer,
 }
 
 impl Preferences {
@@ -183,11 +296,13 @@ impl Preferences {
 
     /// The preferences as they are at first, for what the settings show.
     /// What the person arranged in the window itself stays: the projects
-    /// pinned, and whether the sidebar is put away.
+    /// pinned, and whether the sidebar is put away; and the explorer's, which
+    /// has a page of its own.
     pub fn restored(&self) -> Preferences {
         Preferences {
             pinned: self.pinned.clone(),
             sidebar_hidden: self.sidebar_hidden,
+            explorer: self.explorer.clone(),
             ..Preferences::default()
         }
     }
@@ -260,6 +375,10 @@ mod tests {
             theme: Theme::Dark,
             editor: "code".into(),
             sidebar_hidden: true,
+            explorer: Explorer {
+                hidden: false,
+                ..Explorer::default()
+            },
             ..Preferences::default()
         };
 
@@ -272,6 +391,7 @@ mod tests {
         assert_eq!(restored.editor, "");
         assert_eq!(restored.zoom(), OWN_ZOOM);
         assert_eq!(restored.pinned, ["/work/app"]);
+        assert_eq!(restored.explorer, preferences.explorer);
         assert!(restored.sidebar_hidden);
     }
 

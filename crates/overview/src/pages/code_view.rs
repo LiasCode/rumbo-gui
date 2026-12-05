@@ -34,6 +34,7 @@ const NOTES: &str = "What the window keeps, and where:\n\n- its preferences, in 
 
 pub struct Demo {
     rust: Entity<CodeViewState>,
+    plain: Entity<CodeViewState>,
     notes: Entity<CodeViewState>,
 }
 
@@ -50,6 +51,7 @@ impl Demo {
 
         Demo {
             rust: cx.new(shown(RUST, "rs")),
+            plain: cx.new(shown(RUST, "rs")),
             notes: cx.new(shown(NOTES, "no-such-language")),
         }
     }
@@ -66,6 +68,16 @@ pub fn render(demos: &mut Demos, _: &mut Window, cx: &mut Context<Overview>) -> 
                 .w(px(560.))
                 .h(px(360.))
                 .child(CodeView::new("rust", &demo.rust)),
+            cx,
+        ),
+        section(
+            "Without numbers or colors",
+            "The same file as plain text, for those who read it so.",
+            div().w(px(560.)).h(px(160.)).child(
+                CodeView::new("plain", &demo.plain)
+                    .numbered(false)
+                    .colored(false),
+            ),
             cx,
         ),
         section(

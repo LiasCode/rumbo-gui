@@ -13,6 +13,7 @@
 //! says why when it does not. What the host says in words, as what applies
 //! and where each value comes from, is shown as it says it.
 
+mod files;
 mod plugins;
 mod programs;
 mod rows;
@@ -362,6 +363,7 @@ impl Render for SettingsView {
 
         let pages = [
             self.window_page(cx),
+            self.files_page(cx),
             self.session_page(cx),
             self.system_page(cx),
             self.programs_page(Programs::Providers, cx),

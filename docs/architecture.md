@@ -208,7 +208,13 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
   the conversation, each folder read by **file_tree** (`src/file_tree.rs`)
   on a background thread as it is opened, without following links; a file
   pressed shows beside the tree, split from it by a divider that moves,
-  its text read on a background thread too, and nothing is written. A file
+  its text read on a background thread too, and nothing is written. The
+  files shown are in panes, laid out by **panes** (`src/panes.rs`): a
+  file's menu shows it in a new pane to the right of the one used last or
+  under it, a press shows a file in that one, and a pane closed gives its
+  room back. What the tree lists, what a press does, where the files show,
+  and how one reads are the person's to choose, in the settings' Files
+  page (`preferences::Explorer`). A file
   too large or not text says so instead, and the editor opens the file or
   the whole project from the panel. Each file and folder
   is marked with what **git** says of it: in the project's repository, and

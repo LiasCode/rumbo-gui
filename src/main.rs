@@ -19,6 +19,7 @@ mod mention;
 mod navigation;
 mod order;
 mod outline;
+mod panes;
 mod picture;
 mod plugins;
 mod preferences;

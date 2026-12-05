@@ -10,7 +10,8 @@ use std::ops::Range;
 use gpui::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, HighlightStyle, IntoElement,
     ListAlignment, ListOffset, ListState, ParentElement as _, Pixels, Refineable as _, Rems,
-    RenderOnce, StyleRefinement, Styled, StyledText, Task, Window, div, list, px, rgb,
+    RenderOnce, StyleRefinement, Styled, StyledText, Task, Window, div, list,
+    prelude::FluentBuilder as _, px, rgb,
 };
 
 use crate::child_id;
@@ -194,6 +195,8 @@ fn by_line(runs: &[(Range<usize>, u32)], lines: &[Range<usize>]) -> Vec<LineColo
 pub struct CodeView {
     id: ElementId,
     state: Entity<CodeViewState>,
+    numbered: bool,
+    colored: bool,
     style: StyleRefinement,
 }
 
@@ -202,8 +205,23 @@ impl CodeView {
         CodeView {
             id: id.into(),
             state: state.clone(),
+            numbered: true,
+            colored: true,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Whether each line shows its number, as it does unless said.
+    pub fn numbered(mut self, numbered: bool) -> Self {
+        self.numbered = numbered;
+        self
+    }
+
+    /// Whether the words are colored by their syntax, as they are unless
+    /// said; without it the text shows in the theme's own color.
+    pub fn colored(mut self, colored: bool) -> Self {
+        self.colored = colored;
+        self
     }
 }
 
@@ -213,8 +231,15 @@ impl Styled for CodeView {
     }
 }
 
-/// One line: its number, and its text in its colors.
-fn row(state: &Entity<CodeViewState>, index: usize, cx: &mut App) -> AnyElement {
+/// One line: its number, when the lines are numbered, and its text, in
+/// its colors when they are colored.
+fn row(
+    state: &Entity<CodeViewState>,
+    index: usize,
+    numbered: bool,
+    colored: bool,
+    cx: &mut App,
+) -> AnyElement {
     let view = state.read(cx);
 
     let Some(line) = view.lines.get(index) else {
@@ -232,7 +257,7 @@ fn row(state: &Entity<CodeViewState>, index: usize, cx: &mut App) -> AnyElement 
     let highlights: Vec<(Range<usize>, HighlightStyle)> = view
         .colors
         .as_ref()
-        .filter(|colors| colors.dark == dark)
+        .filter(|colors| colored && colors.dark == dark)
         .and_then(|colors| colors.lines.get(index))
         .map(|runs| {
             runs.iter()
@@ -257,19 +282,22 @@ fn row(state: &Entity<CodeViewState>, index: usize, cx: &mut App) -> AnyElement 
         .font_family(theme.mono_family.clone())
         .text_size(CODE)
         .line_height(CODE_LINE)
-        .child(
-            div()
-                .flex_none()
-                .w(rems_from_px(16. + 8. * digits))
-                .pr_3()
-                .text_right()
-                .text_color(colors.muted_foreground)
-                .child((index + 1).to_string()),
-        )
+        .when(numbered, |row| {
+            row.child(
+                div()
+                    .flex_none()
+                    .w(rems_from_px(16. + 8. * digits))
+                    .pr_3()
+                    .text_right()
+                    .text_color(colors.muted_foreground)
+                    .child((index + 1).to_string()),
+            )
+        })
         .child(
             div()
                 .flex_1()
                 .min_w_0()
+                .when(!numbered, |text| text.pl_3())
                 .pr_3()
                 .text_color(colors.foreground)
                 .child(StyledText::new(text).with_highlights(highlights)),
@@ -292,8 +320,10 @@ impl RenderOnce for CodeView {
         let list_state = self.state.read(cx).list.clone();
         let state = self.state.clone();
 
+        let (numbered, colored) = (self.numbered, self.colored);
+
         let rows = list(list_state.clone(), move |index, _, cx| {
-            row(&state, index, cx)
+            row(&state, index, numbered, colored, cx)
         })
         .size_full();
 

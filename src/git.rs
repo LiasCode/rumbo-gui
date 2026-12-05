@@ -7,7 +7,7 @@
 pub mod graph;
 pub mod history;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -248,6 +248,29 @@ pub fn statuses(dir: &Path) -> Result<Statuses, String> {
     )?;
 
     Ok(parse(dir, prefix.trim_end_matches('\n'), &porcelain))
+}
+
+/// What Git ignores under `dir`, by path: each file, and each folder all
+/// of which it ignores, as one. Empty outside a repository.
+pub fn ignored(dir: &Path) -> HashSet<PathBuf> {
+    let listed = git(
+        dir,
+        &[
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--directory",
+        ],
+    )
+    .unwrap_or_default();
+
+    listed
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(|path| dir.join(path.trim_end_matches('/')))
+        .collect()
 }
 
 /// What Git says of a path, in the deepest of the repositories asked about

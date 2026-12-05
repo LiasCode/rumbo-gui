@@ -49,6 +49,7 @@ use crate::conversation::{Change, Conversation, ItemId, Kind, MessageMark, RowGr
 use crate::history::History;
 use crate::host::Host;
 use crate::picture::{self, Picture};
+use crate::preferences::Explorer;
 use crate::protocol::{
     self, CancelParams, DescribeResult, Event, Function, HistoryResult, HostResult, HostState,
     ProcessesResult, RecallResult, RpcError, RunParams, RunResult, SteerParams, Value,
@@ -352,6 +353,8 @@ pub struct Workspace {
     panel: Option<Panel>,
     panels: panel::Panels,
     files: files::Files,
+    /// How the explorer lists the files and shows one, as the person chose.
+    explorer: Explorer,
     /// The widest the conversation and the composer grow, in pixels.
     width: f32,
     /// How wide the panel beside the conversation is, in pixels at the
@@ -424,6 +427,7 @@ impl Workspace {
             attached: Vec::new(),
             once: None,
             mentions: mentions::Mentions::default(),
+            explorer: Explorer::default(),
             inspecting: None,
             palette,
             picking: false,
@@ -615,6 +619,12 @@ impl Workspace {
     /// How wide the conversation and the composer grow.
     pub fn set_width(&mut self, width: f32, cx: &mut Context<Self>) {
         self.width = width;
+        cx.notify();
+    }
+
+    /// How the explorer lists the project's files and shows one.
+    pub fn set_explorer(&mut self, explorer: Explorer, cx: &mut Context<Self>) {
+        self.explorer = explorer;
         cx.notify();
     }
 

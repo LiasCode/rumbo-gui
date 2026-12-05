@@ -575,6 +575,7 @@ impl Shell {
     fn attach(&mut self, id: ProjectId, host: Host, window: &mut Window, cx: &mut Context<Self>) {
         let width = self.preferred.preferences.width.pixels();
         let panel_width = self.preferred.preferences.panel_width;
+        let explorer = self.preferred.preferences.explorer.clone();
         let dialogs = self.dialogs.clone();
         let toasts = self.toasts.clone();
         let launcher = Launcher {
@@ -586,6 +587,7 @@ impl Shell {
 
             workspace.set_width(width, cx);
             workspace.set_panel_width(panel_width, cx);
+            workspace.set_explorer(explorer, cx);
             workspace
         });
 
@@ -1360,7 +1362,10 @@ impl Shell {
 
         for project in &self.projects {
             if let State::Working { workspace, .. } = &project.state {
-                workspace.update(cx, |workspace, cx| workspace.set_width(width, cx));
+                workspace.update(cx, |workspace, cx| {
+                    workspace.set_width(width, cx);
+                    workspace.set_explorer(preferences.explorer.clone(), cx);
+                });
             }
         }
 
