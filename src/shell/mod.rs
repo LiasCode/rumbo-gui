@@ -871,6 +871,13 @@ impl Shell {
         self.save_preferences(cx);
     }
 
+    /// Lists the projects inside a folder under it in the sidebar, or each
+    /// on its own again, and keeps it for the next start.
+    fn set_grouped(&mut self, root: &str, grouped: bool, cx: &mut Context<Self>) {
+        self.preferred.preferences.set_grouped(root, grouped);
+        self.save_preferences(cx);
+    }
+
     /// Asks for a new title for a session of a project, which shows it.
     fn rename_session(
         &mut self,

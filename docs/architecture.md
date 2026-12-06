@@ -84,6 +84,10 @@ steer, and provider mean what rumbo's `docs/glossary.md` says.
   narrowed by the search at its top, with what the host offers to do with
   each session in its menu. The projects the person pins come first, in
   the order they pinned them; the rest follow, most recently used first.
+  A folder the person groups, from the menu of a project inside it or of
+  the project it is, lists the projects inside it under it as a tree,
+  before its sessions when it is a project itself; the folders grouped
+  are a preference, and the list is flat until one is.
   A project's sessions stay in the order they were first listed, the
   newest first, as **order** (`src/order.rs`) keeps them, so a session a
   run works in does not jump to the top, nor does opening a project move

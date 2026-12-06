@@ -158,8 +158,11 @@ sidebar, which goes from the press to the session without the list folding
 or the screen of a new session flashing, filmed with `grim` in a loop and
 with a host slowed to start and to answer `history`, a project pinned and
 one unpinned,
-kept for the next start, a search that finds a session under a project
-folded, a new session started from the sidebar, which opens the home
+kept for the next start, a folder grouped from a project's menu, with the
+projects inside it under it, one grouped a level higher, a project that
+groups those inside it, before its sessions, a search that finds a session
+inside a group, and one ungrouped, kept for the next start, a search that
+finds a session under a project folded, a new session started from the sidebar, which opens the home
 folder whatever project is shown, and Ctrl-N, which starts one in the
 project shown, a
 project closed and listed again, the window with a rumbo that cannot

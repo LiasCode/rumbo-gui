@@ -266,6 +266,9 @@ pub struct Preferences {
     /// The projects pinned to the top of the sidebar, by their folder, in
     /// the order they were pinned.
     pub pinned: Vec<String>,
+    /// The folders the sidebar lists as a tree: the projects inside one are
+    /// under it, beside its sessions when it is a project itself.
+    pub grouped: Vec<String>,
     /// How the explorer of the project's files lists and shows them.
     pub explorer: Explorer,
 }
@@ -294,13 +297,24 @@ impl Preferences {
         }
     }
 
+    /// Lists the projects inside a folder under it in the sidebar, or each
+    /// on its own again.
+    pub fn set_grouped(&mut self, root: &str, grouped: bool) {
+        self.grouped.retain(|kept| kept != root);
+
+        if grouped {
+            self.grouped.push(root.to_string());
+        }
+    }
+
     /// The preferences as they are at first, for what the settings show.
     /// What the person arranged in the window itself stays: the projects
-    /// pinned, and whether the sidebar is put away; and the explorer's, which
-    /// has a page of its own.
+    /// pinned, the folders grouped, and whether the sidebar is put away; and
+    /// the explorer's, which has a page of its own.
     pub fn restored(&self) -> Preferences {
         Preferences {
             pinned: self.pinned.clone(),
+            grouped: self.grouped.clone(),
             sidebar_hidden: self.sidebar_hidden,
             explorer: self.explorer.clone(),
             ..Preferences::default()
@@ -454,6 +468,19 @@ mod tests {
                 .unwrap()
                 .contains(r#""theme": "dark""#)
         );
+    }
+
+    #[test]
+    fn groups_a_folder_once_and_keeps_it_when_restored() {
+        let mut preferences = Preferences::default();
+
+        preferences.set_grouped("/work", true);
+        preferences.set_grouped("/work", true);
+        assert_eq!(preferences.grouped, ["/work"]);
+        assert_eq!(preferences.restored().grouped, ["/work"]);
+
+        preferences.set_grouped("/work", false);
+        assert!(preferences.grouped.is_empty());
     }
 
     #[test]

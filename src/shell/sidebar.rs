@@ -11,6 +11,8 @@
 //! the host says of them, hold what was typed; under it, New Session starts
 //! one in the person's home folder, and the folder button opens a project.
 
+use std::path::Path;
+
 use gpui::{
     AnyElement, App, ClipboardItem, Context, ElementId, IntoElement, ParentElement as _,
     Styled as _, WeakEntity, Window, div,
@@ -85,6 +87,130 @@ fn pinned_first<T>(projects: Vec<(String, T)>, pinned: &[String]) -> Vec<(String
     first.sort_by_key(|(root, _)| pinned.iter().position(|kept| kept == root));
     first.extend(rest);
     first
+}
+
+/// Whether a folder is inside another, however deep.
+fn inside(root: &str, other: &str) -> bool {
+    root != other && Path::new(root).starts_with(other)
+}
+
+/// The folders listed, with those grouped that are no project themselves
+/// and hold one, each put before the first it holds.
+fn with_groups<T>(
+    mut rows: Vec<(String, T)>,
+    grouped: &[String],
+    folder: impl Fn() -> T,
+) -> Vec<(String, T)> {
+    for group in grouped {
+        if rows.iter().any(|(root, _)| root == group) {
+            continue;
+        }
+
+        if let Some(first) = rows.iter().position(|(root, _)| inside(root, group)) {
+            rows.insert(first, (group.clone(), folder()));
+        }
+    }
+
+    rows
+}
+
+/// For each folder, the place of the folder it is listed under: of those
+/// grouped that hold it, the nearest. None for one that none holds.
+fn parents(roots: &[&str], grouped: &[String]) -> Vec<Option<usize>> {
+    roots
+        .iter()
+        .map(|root| {
+            roots
+                .iter()
+                .enumerate()
+                .filter(|(_, other)| {
+                    inside(root, other) && grouped.iter().any(|group| group == *other)
+                })
+                .max_by_key(|(_, other)| Path::new(other).components().count())
+                .map(|(place, _)| place)
+        })
+        .collect()
+}
+
+/// A folder as it is named under one that holds it: its path from there.
+fn name_under(root: &str, parent: &str) -> String {
+    Path::new(root)
+        .strip_prefix(parent)
+        .map(|rest| rest.display().to_string())
+        .unwrap_or_else(|_| root.to_string())
+}
+
+/// A row of the list: a project open in the window, one rumbo holds, or a
+/// folder that is no project and groups those inside it.
+#[derive(Clone, Copy)]
+enum Row<'a> {
+    Open(&'a Project),
+    Held(&'a Value),
+    Folder,
+}
+
+/// What a row has from the list it is in: the name it goes by under the
+/// folder that holds it, the projects it holds itself, and how it is
+/// grouped.
+struct Place {
+    name: Option<String>,
+    holds: Vec<SidebarItem>,
+    grouping: Grouping,
+}
+
+/// How a folder of the list is grouped, and what its menu offers of it.
+#[derive(Clone)]
+struct Grouping {
+    root: String,
+    /// The projects inside it are listed under it.
+    grouped: bool,
+    /// Projects are listed inside it, so it can group them.
+    holds: bool,
+    /// The folder it is in, when that one does not group yet.
+    under: Option<String>,
+}
+
+impl Grouping {
+    /// The items of a row's menu that group the projects inside it, give
+    /// them back to the list, and group it with its neighbors under the
+    /// folder they are in.
+    fn menu_items(&self, shell: &WeakEntity<Shell>) -> Vec<MenuItem> {
+        let mut items = Vec::new();
+        let grouping = |root: &str, grouped: bool| {
+            let shell = shell.clone();
+            let root = root.to_string();
+
+            move |_: &mut Window, cx: &mut App| {
+                let _ = shell.update(cx, |this, cx| this.set_grouped(&root, grouped, cx));
+            }
+        };
+
+        if self.grouped {
+            items.push(
+                MenuItem::new("Ungroup Projects Inside")
+                    .icon(IconName::FolderClosed)
+                    .on_click(grouping(&self.root, false)),
+            );
+        } else if self.holds {
+            items.push(
+                MenuItem::new("Group Projects Inside")
+                    .icon(IconName::FolderTree)
+                    .on_click(grouping(&self.root, true)),
+            );
+        }
+
+        if let Some(under) = &self.under {
+            let name = folder_name(Path::new(under));
+
+            items.push(
+                MenuItem::new(format!("Group Under “{name}”"))
+                    .icon(IconName::FolderTree)
+                    .on_click(grouping(under, true)),
+            );
+        }
+
+        items
+    }
 }
 
 /// A project's folder, which pins it, and whether it is pinned.
@@ -212,13 +338,10 @@ impl Shell {
     /// Every project, open in the window or held by rumbo: the pinned first,
     /// then those just opened, which rumbo lists once they have a session,
     /// then the rest as rumbo lists them, most recently used first. Last,
-    /// why rumbo's could not be listed, when they could not.
+    /// why rumbo's could not be listed, when they could not. The projects
+    /// inside a folder the person grouped are listed under it, before its
+    /// sessions when it is a project itself.
     fn project_rows(&self, query: &str, cx: &Context<Self>) -> Vec<SidebarItem> {
-        enum Row<'a> {
-            Open(&'a Project),
-            Held(&'a Value),
-        }
-
         let catalog = self.catalog.as_ref().map(|catalog| catalog.read(cx));
         let opened: Vec<(&Project, Option<String>)> = self
             .projects
@@ -252,26 +375,15 @@ impl Shell {
             ));
         }
 
-        let pinned = &self.preferred.preferences.pinned;
-        let mut items: Vec<SidebarItem> = pinned_first(rows, pinned)
-            .into_iter()
-            .filter_map(|(root, row)| {
-                let pin = Pin {
-                    pinned: pinned.contains(&root),
-                    root,
-                };
+        let preferences = &self.preferred.preferences;
+        let rows = with_groups(rows, &preferences.grouped, || Row::Folder);
+        let rows = pinned_first(rows, &preferences.pinned);
+        let roots: Vec<&str> = rows.iter().map(|(root, _)| root.as_str()).collect();
+        let parents = parents(&roots, &preferences.grouped);
 
-                match row {
-                    Row::Open(project) => self.project_item(project, query, &pin, cx),
-                    Row::Held(listed) => {
-                        let sessions = catalog
-                            .map(|catalog| catalog.sessions(&listed.value))
-                            .unwrap_or_default();
-
-                        self.held_item(listed, sessions, query, &pin, cx)
-                    }
-                }
-            })
+        let mut items: Vec<SidebarItem> = (0..rows.len())
+            .filter(|place| parents[*place].is_none())
+            .filter_map(|place| self.row_item(&rows, &parents, place, query, cx))
             .collect();
 
         if let Some(problem) = problem {
@@ -285,23 +397,115 @@ impl Shell {
         items
     }
 
+    /// The row of the project at `place`, holding the rows of the projects
+    /// listed under it. None when the search leaves all of it out.
+    fn row_item(
+        &self,
+        rows: &[(String, Row)],
+        parents: &[Option<usize>],
+        place: usize,
+        query: &str,
+        cx: &Context<Self>,
+    ) -> Option<SidebarItem> {
+        let (root, row) = &rows[place];
+        let preferences = &self.preferred.preferences;
+        let pin = Pin {
+            pinned: preferences.pinned.contains(root),
+            root: root.clone(),
+        };
+
+        let grouped = |folder: &str| preferences.grouped.iter().any(|group| group == folder);
+        let under = Path::new(root)
+            .parent()
+            .map(|parent| parent.display().to_string())
+            .filter(|parent| !grouped(parent));
+
+        let held = Place {
+            name: parents[place].map(|parent| name_under(root, &rows[parent].0)),
+            holds: (0..rows.len())
+                .filter(|other| parents[*other] == Some(place))
+                .filter_map(|other| self.row_item(rows, parents, other, query, cx))
+                .collect(),
+            grouping: Grouping {
+                root: root.clone(),
+                grouped: grouped(root),
+                holds: rows.iter().any(|(other, _)| inside(other, root)),
+                under,
+            },
+        };
+
+        match *row {
+            Row::Folder => self.folder_item(held, query, &pin, cx),
+            Row::Open(project) => self.project_item(project, held, query, &pin, cx),
+            Row::Held(listed) => {
+                let catalog = self.catalog.as_ref().map(|catalog| catalog.read(cx));
+                let sessions = catalog
+                    .map(|catalog| catalog.sessions(&listed.value))
+                    .unwrap_or_default();
+
+                self.held_item(listed, sessions, held, query, &pin, cx)
+            }
+        }
+    }
+
+    /// A folder that is no project, with the projects grouped under it.
+    /// None when the search leaves out all of them.
+    fn folder_item(
+        &self,
+        place: Place,
+        query: &str,
+        pin: &Pin,
+        cx: &Context<Self>,
+    ) -> Option<SidebarItem> {
+        if place.holds.is_empty() {
+            return None;
+        }
+
+        let shell = cx.weak_entity();
+        let grouping = place.grouping;
+        let root = grouping.root.clone();
+        let label = place.name.unwrap_or_else(|| folder_name(Path::new(&root)));
+        let menu_pin = pin.clone();
+        let menu_shell = shell.clone();
+
+        let mut item = SidebarItem::new(project_row_id(&format!("folder-{root}"), query), label)
+            .icon(IconName::FolderTree)
+            .default_open(true)
+            .context_menu(move |_, _| {
+                let mut items = described(&grouping.root);
+
+                items.extend(grouping.menu_items(&menu_shell));
+                items.push(menu_pin.menu_item(menu_shell.clone()));
+                items
+            })
+            .children(place.holds);
+
+        if let Some(suffix) = project_suffix(None, pin.mark(shell)) {
+            item = item.suffix(suffix);
+        }
+
+        Some(item)
+    }
+
     /// A project rumbo holds that is not open here, with its sessions, which
     /// opens with the one chosen, or with its latest. None when the search
-    /// leaves out the project and every session of it.
+    /// leaves out the project, every session of it, and every project it
+    /// holds.
     fn held_item(
         &self,
         listed: &Value,
         sessions: &[Value],
+        place: Place,
         query: &str,
         pin: &Pin,
         cx: &Context<Self>,
     ) -> Option<SidebarItem> {
         let root = listed.value.clone();
         let shell = cx.weak_entity();
-        let label = if listed.label.is_empty() {
-            root.clone()
-        } else {
-            listed.label.clone()
+        let label = match place.name {
+            Some(name) => name,
+            None if listed.label.is_empty() => root.clone(),
+            None => listed.label.clone(),
         };
 
         let project_matches = matches(query, listed);
@@ -340,7 +544,7 @@ impl Shell {
             })
             .collect();
 
-        if !project_matches && rows.is_empty() {
+        if !project_matches && rows.is_empty() && place.holds.is_empty() {
             return None;
         }
 
@@ -362,6 +566,7 @@ impl Shell {
         let said = listed.description.clone();
         let menu_pin = pin.clone();
         let menu_shell = shell.clone();
+        let grouping = place.grouping;
 
         // Pressed, it opens in its latest session only when the search
         // leaves none of its sessions to show or hide. A new session in it
@@ -386,8 +591,10 @@ impl Shell {
                         .on_click(move |window, cx| starting(window, cx)),
                 );
                 items.push(menu_pin.menu_item(menu_shell.clone()));
+                items.extend(grouping.menu_items(&menu_shell));
                 items
             })
+            .children(place.holds)
             .children(rows);
 
         if let Some(suffix) = project_suffix(None, pin.mark(shell)) {
@@ -398,10 +605,12 @@ impl Shell {
     }
 
     /// A project, with its sessions under it once its host lists them. None
-    /// when the search leaves out the project and every session of it.
+    /// when the search leaves out the project, every session of it, and
+    /// every project it holds.
     fn project_item(
         &self,
         project: &Project,
+        place: Place,
         query: &str,
         pin: &Pin,
         cx: &Context<Self>,
@@ -423,7 +632,10 @@ impl Shell {
         // while its host starts; otherwise it shows or hides them.
         let selecting = shell.clone();
         let menu_pin = pin.clone();
-        let item = SidebarItem::new(project_row_id(&id.to_string(), query), name)
+        let label = place.name.unwrap_or(name);
+        let holds = !place.holds.is_empty();
+        let grouping = place.grouping;
+        let item = SidebarItem::new(project_row_id(&id.to_string(), query), label)
             .icon(IconName::FolderOpen)
             .default_open(true)
             .on_click(move |window, cx| {
@@ -437,7 +649,7 @@ impl Shell {
                     let editing = shell.clone();
                     let closing = shell.clone();
 
-                    vec![
+                    let mut items = vec![
                         MenuItem::new("New Session")
                             .icon(IconName::SquarePen)
                             .on_click(move |window, cx| {
@@ -450,14 +662,19 @@ impl Shell {
                                 let _ = editing.update(cx, |this, cx| this.open_in_editor(id, cx));
                             }),
                         menu_pin.menu_item(shell.clone()),
-                        MenuItem::separator(),
+                    ];
+
+                    items.extend(grouping.menu_items(&shell));
+                    items.push(MenuItem::separator());
+                    items.push(
                         MenuItem::new("Close Project")
                             .icon(IconName::Close)
                             .on_click(move |window, cx| {
                                 let _ = closing
                                     .update(cx, |this, cx| this.close_project(id, window, cx));
                             }),
-                    ]
+                    );
+                    items
                 }
             });
 
@@ -477,6 +694,9 @@ impl Shell {
             None => item,
         };
 
+        // The projects it holds come before its sessions, as folders do.
+        let item = item.children(place.holds);
+
         let workspace = match &project.state {
             State::Working { workspace, .. } => workspace.read(cx),
 
@@ -484,14 +704,14 @@ impl Shell {
             State::Starting { .. } => {
                 let sessions = self.starting_rows(project, query, project_matches, shown, cx);
 
-                if !project_matches && sessions.is_empty() {
+                if !project_matches && sessions.is_empty() && !holds {
                     return None;
                 }
 
                 return Some(item.active(shown && sessions.is_empty()).children(sessions));
             }
 
-            State::Failed(_) => return project_matches.then(|| item.active(shown)),
+            State::Failed(_) => return (project_matches || holds).then(|| item.active(shown)),
         };
 
         let current = workspace.current().to_string();
@@ -613,7 +833,7 @@ impl Shell {
             sessions.push(row);
         }
 
-        if !project_matches && sessions.is_empty() {
+        if !project_matches && sessions.is_empty() && !holds {
             return None;
         }
 
@@ -736,6 +956,60 @@ mod tests {
             .collect();
 
         assert_eq!(ordered, [3, 1, 2, 4]);
+    }
+
+    #[test]
+    fn lists_a_folder_under_the_nearest_grouped_that_holds_it() {
+        let roots = [
+            "/work/alpha/tools/lint",
+            "/work",
+            "/work/alpha",
+            "/work/alphabet",
+            "/home/ana",
+        ];
+        let all = ["/work".to_string(), "/work/alpha".to_string()];
+
+        assert_eq!(parents(&roots, &[]), [None; 5], "none until one is grouped");
+        assert_eq!(
+            parents(&roots, &all),
+            [Some(2), None, Some(1), Some(1), None],
+            "by whole folder names, so alphabet is not inside alpha"
+        );
+        assert_eq!(
+            parents(&roots, &all[1..]),
+            [Some(2), None, None, None, None],
+            "a folder that is not grouped holds none"
+        );
+    }
+
+    #[test]
+    fn adds_a_grouped_folder_that_is_no_project_before_the_first_it_holds() {
+        let rows = vec![
+            ("/home/ana".to_string(), 1),
+            ("/work/alpha".to_string(), 2),
+            ("/work/beta".to_string(), 3),
+        ];
+        let grouped = [
+            "/work".to_string(),
+            "/work/alpha".to_string(),
+            "/empty".to_string(),
+        ];
+
+        let roots: Vec<String> = with_groups(rows, &grouped, || 0)
+            .into_iter()
+            .map(|(root, _)| root)
+            .collect();
+
+        assert_eq!(roots, ["/home/ana", "/work", "/work/alpha", "/work/beta"]);
+    }
+
+    #[test]
+    fn names_a_folder_by_its_path_from_the_one_that_holds_it() {
+        assert_eq!(
+            name_under("/work/alpha/tools/lint", "/work/alpha"),
+            "tools/lint"
+        );
+        assert_eq!(name_under("/elsewhere", "/work"), "/elsewhere");
     }
 
     #[test]

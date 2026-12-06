@@ -17,7 +17,7 @@ conversation, and rumbo's settings, without a terminal.
   checks a change before it keeps it. The window keeps only
   its preferences (theme, typeface, conversation width, the sidebar, the
   editor, whether to say when a run ends elsewhere, and from the desktop,
-  and the projects pinned), in
+  the projects pinned, and the folders grouped), in
   `rumbo-gui/preferences.json` under `~/.config` (or `$XDG_CONFIG_HOME`).
 - **The files are yours.** rumbo keeps the conversation, not the files, so
   the Changes panel shows what Git sees changed in the project's folder,
@@ -32,7 +32,9 @@ conversation, and rumbo's settings, without a terminal.
 - **Work in sessions.** Search them, open one with Ctrl-K or Ctrl-1 … 9,
   rename, branch, compact, export as Markdown, or delete it from its menu.
   Every project is in the sidebar, its sessions newest first, each staying
-  where it is when you use it; pin the projects you use most to its top.
+  where it is when you use it; pin the projects you use most to its top,
+  and group those inside one folder under it, as a tree, from a project's
+  menu.
   New Session there starts one in your home folder. Each session open is
   a rumbo of its own; Rumbos, in the commands, says what each uses, its
   processes, their memory, and their processor time, and what they use
